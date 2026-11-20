@@ -24,6 +24,25 @@ def caminhar(obj: Any):
             yield from caminhar(valor)
 
 
+_CHAVES_DE_SESSOES = {
+    "sessoes", "sessao", "pronunciamentos", "pronunciamento",
+    "discursos", "discurso",
+}
+
+
+def _formato_reconhecido(obj: Any) -> bool:
+    for no in caminhar(obj):
+        if any(str(chave).lower() in _CHAVES_DE_SESSOES for chave in no):
+            return True
+    return False
+
+
+def _tem_conteudo(obj: Any) -> bool:
+    if isinstance(obj, (dict, list)):
+        return bool(obj)
+    return False
+
+
 def registros_pronunciamentos(resposta: Any) -> list[dict]:
     """Localiza nós com CodigoPronunciamento; falha se o formato mudar."""
     encontrados = []
@@ -33,6 +52,11 @@ def registros_pronunciamentos(resposta: Any) -> list[dict]:
         if codigo is not None and str(codigo) not in vistos:
             encontrados.append(obj)
             vistos.add(str(codigo))
+    if not encontrados and _tem_conteudo(resposta) and not _formato_reconhecido(resposta):
+        raise ValueError(
+            "Resposta do Senado em formato desconhecido: sem CodigoPronunciamento "
+            "e sem estrutura de sessões reconhecível"
+        )
     return encontrados
 
 

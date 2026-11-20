@@ -63,20 +63,15 @@ def decodificar_rtf_base64(conteudo: str | None) -> tuple[str | None, str]:
     if original.lstrip().startswith(r"{\rtf"):
         return converter_rtf(original)
 
-    # Um texto contendo espaços, pontuação não Base64 ou acentos é uma
-    # transcrição já legível, não uma carga RTF em Base64.
-    if " " in original or any(ord(c) > 127 for c in original) or not re.fullmatch(r"[A-Za-z0-9+/\s=]+", original):
-        return limpar_espacos(original), "integral_texto_plano"
-
+    # Só tratamos a string como Base64 quando ela decodifica para RTF; caso
+    # contrário é a própria transcrição em texto plano, mesmo sem espaços.
     try:
         bruto = base64.b64decode(original, validate=False)
-        rtf = bruto.decode("cp1252")
-        if rtf.lstrip().startswith(r"{\rtf"):
-            return converter_rtf(rtf)
-        # Não inferir a codificação de conteúdos binários desconhecidos.
-        return None, "formato_desconhecido"
-    except (ValueError, UnicodeError) as exc:
-        return None, "falha_conversao_" + type(exc).__name__
+        if bruto.lstrip().startswith(b"{\\rtf"):
+            return converter_rtf(bruto.decode("cp1252"))
+    except (ValueError, UnicodeError):
+        pass
+    return limpar_espacos(original), "integral_texto_plano"
 
 
 
@@ -113,15 +108,34 @@ def escolher(obj: dict, *nomes: str):
     return None
 
 
+CASAS_SENADO = {
+    "senado federal": "senado",
+    "congresso nacional": "congresso_nacional",
+    "câmara dos deputados": "camara_deputados",
+    "camara dos deputados": "camara_deputados",
+}
+
+
+def mapear_casa_senado(valor: Any) -> str:
+    if valor is None or str(valor).strip() == "":
+        return "senado"
+    chave = " ".join(str(valor).split()).casefold()
+    try:
+        return CASAS_SENADO[chave]
+    except KeyError as exc:
+        raise ValueError(f"Casa desconhecida em pronunciamento do Senado: {valor!r}") from exc
+
+
 def normalizar_senado(obj: dict, texto: str | None = None) -> dict:
     cod = escolher(obj, "CodigoPronunciamento", "codigoPronunciamento", "codigo")
     if cod is None:
         raise ValueError("Pronunciamento sem identificador na fonte")
     data = escolher(obj, "DataPronunciamento", "DataSessao", "Data", "data")
+    casa_fonte = escolher(obj, "Casa")
     return {
         "id_registro": identificador("senado", [cod]),
         "fonte": "senado",
-        "esfera": "federal", "casa": "senado", "uf": escolher(obj, "UfParlamentar", "Uf"),
+        "esfera": "federal", "casa": mapear_casa_senado(casa_fonte), "uf": escolher(obj, "UfParlamentar", "Uf"),
         "municipio": None,
         "id_orador": str(escolher(obj, "CodigoParlamentar", "CodigoSenador") or "") or None,
         "nome_orador": escolher(obj, "NomeAutor", "NomeParlamentar", "NomeSenador", "NomeOrador"),
@@ -132,18 +146,25 @@ def normalizar_senado(obj: dict, texto: str | None = None) -> dict:
         "qualidade_texto": "integral_fonte_oficial" if texto else "metadados_apenas",
         "url_fonte": f"https://legis.senado.leg.br/dadosabertos/discurso/texto-integral/{cod}",
         "id_externo": str(cod), "id_evento": str(escolher(obj, "CodigoSessao") or "") or None,
-        "extra": {"endpoint": "plenario/lista/discursos", "campos_fonte": list(obj)},
+        "extra": {
+            "endpoint": "plenario/lista/discursos", "campos_fonte": list(obj),
+            "casa_fonte": casa_fonte,
+        },
     }
 
 
 def normalizar_importado(dado: dict, *, fonte: str, esfera: str, casa: str) -> dict:
-    campos = ["id_externo", "data_hora", "id_orador", "texto", "resumo"]
     data = data_iso(dado.get("data_hora"))
     texto = limpar_espacos(dado.get("texto"))
     if not data or not (texto or dado.get("resumo")):
         raise ValueError("Importação requer data_hora válida e texto ou resumo")
+    id_externo = dado.get("id_externo")
+    if id_externo not in (None, ""):
+        identificadores = [id_externo]
+    else:
+        identificadores = [data, dado.get("id_orador"), dado.get("url_fonte")]
     return {
-        "id_registro": identificador(fonte, [dado.get(campo) for campo in campos]),
+        "id_registro": identificador(fonte, identificadores),
         "fonte": fonte, "esfera": esfera, "casa": casa,
         "uf": dado.get("uf"), "municipio": dado.get("municipio"),
         "id_orador": dado.get("id_orador"), "nome_orador": dado.get("nome_orador"),

@@ -18,6 +18,25 @@ class TestSenado(unittest.TestCase):
         ]}}}
         self.assertEqual(len(registros_pronunciamentos(entrada)), 2)
 
+    def test_sessao_sem_discursos_retorna_vazio(self):
+        for entrada in (None, {}, [], {"Sessoes": {"Sessao": []}}):
+            with self.subTest(entrada=entrada):
+                self.assertEqual(registros_pronunciamentos(entrada), [])
+
+    def test_sessao_sem_pronunciamentos_retorna_vazio(self):
+        entrada = {"Sessoes": {"Sessao": [{"CodigoSessao": "1", "SiglaCasa": "SF"}]}}
+        self.assertEqual(registros_pronunciamentos(entrada), [])
+
+    def test_formato_novo_com_dados_falha(self):
+        with self.assertRaisesRegex(ValueError, "formato desconhecido"):
+            registros_pronunciamentos(
+                {"DiscursosSessao": {"NovoFormato": [{"foo": 1}]}}
+            )
+
+    def test_resposta_de_erro_sem_estrutura_falha(self):
+        with self.assertRaisesRegex(ValueError, "formato desconhecido"):
+            registros_pronunciamentos({"erro": "serviço indisponível"})
+
     def test_coleta_texto_sob_demanda(self):
         urls = []
         def lista(url):

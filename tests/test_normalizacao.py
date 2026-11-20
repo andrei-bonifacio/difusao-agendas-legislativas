@@ -36,6 +36,12 @@ class TestNormalizacao(unittest.TestCase):
         registro = normalizar_camara({"id_parlamentar": 1, "sumario": "Educação", "transcricao_bruta": transcricao})
         self.assertEqual(registro["qualidade_texto"], "integral_texto_plano")
 
+    def test_texto_curto_sem_espacos_nao_e_base64(self):
+        self.assertEqual(decodificar_rtf_base64("Obrigado"), ("Obrigado", "integral_texto_plano"))
+
+    def test_texto_plano_com_espacos_continua_plano(self):
+        self.assertEqual(decodificar_rtf_base64("Bom dia"), ("Bom dia", "integral_texto_plano"))
+
     def test_camara_resumo_nao_virar_discurso(self):
         registro = normalizar_camara({"id_parlamentar": 1, "sumario": "Vacinas"})
         self.assertIsNone(registro["texto"])
@@ -49,6 +55,43 @@ class TestNormalizacao(unittest.TestCase):
         b = normalizar_senado({"CodigoPronunciamento": "1234"})
         self.assertEqual(a["id_registro"], b["id_registro"])
         self.assertEqual(a["nome_orador"], "Exemplo")
+
+    def test_senado_casas_de_sessao_conjunta(self):
+        congresso = normalizar_senado({"CodigoPronunciamento": "1", "Casa": "Congresso Nacional"})
+        senado = normalizar_senado({"CodigoPronunciamento": "2", "Casa": "Senado Federal"})
+        camara = normalizar_senado({"CodigoPronunciamento": "3", "Casa": "Câmara dos Deputados"})
+        self.assertEqual(congresso["casa"], "congresso_nacional")
+        self.assertEqual(senado["casa"], "senado")
+        self.assertEqual(camara["casa"], "camara_deputados")
+        self.assertEqual(congresso["fonte"], "senado")
+        self.assertEqual(congresso["extra"]["casa_fonte"], "Congresso Nacional")
+        self.assertNotEqual(congresso["id_registro"], senado["id_registro"])
+
+    def test_senado_casa_ausente_usa_senado(self):
+        registro = normalizar_senado({"CodigoPronunciamento": "4"})
+        self.assertEqual(registro["casa"], "senado")
+
+    def test_senado_casa_desconhecida_falha(self):
+        with self.assertRaisesRegex(ValueError, "Casa desconhecida"):
+            normalizar_senado({"CodigoPronunciamento": "5", "Casa": "Assembleia Legislativa"})
+
+    def test_importacao_id_estavel_ao_enriquecer(self):
+        base = {"data_hora": "2025-01-01", "resumo": "Resumo", "id_externo": "abc"}
+        resumo = normalizar_importado(base, fonte="x", esfera="municipal", casa="x")
+        completo = normalizar_importado(
+            {**base, "texto": "Texto integral"}, fonte="x", esfera="municipal", casa="x",
+        )
+        self.assertEqual(resumo["id_registro"], completo["id_registro"])
+        self.assertEqual(completo["texto"], "Texto integral")
+
+    def test_importacao_id_sem_externo_ignora_resumo_e_texto(self):
+        base = {"data_hora": "01/01/2025", "id_orador": "7", "url_fonte": "https://exemplo.org/7"}
+        resumo = normalizar_importado({**base, "resumo": "Resumo"}, fonte="x", esfera="municipal", casa="x")
+        completo = normalizar_importado(
+            {**base, "resumo": "Outro resumo", "texto": "Texto integral"},
+            fonte="x", esfera="municipal", casa="x",
+        )
+        self.assertEqual(resumo["id_registro"], completo["id_registro"])
 
     def test_importacao_invalida(self):
         with self.assertRaises(ValueError):
