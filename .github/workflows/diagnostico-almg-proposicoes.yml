@@ -1,0 +1,33 @@
+name: Diagnostico exportacao ALMG proposicoes
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/diagnostico-almg-proposicoes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspeccionar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Inspecionar resposta sem expor dados pessoais
+        run: |
+          python - <<'PY'
+          import urllib.request
+          for ano in [2024]:
+              for u in [
+                  f"https://dadosabertos.almg.gov.br/arquivo/proposicoes/download?ano={ano}&tipo=CSV",
+                  f"https://dadosabertos.almg.gov.br/arquivo/proposicoes/download?ano={ano}&tipo=csv",
+              ]:
+                  try:
+                      req=urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0','Accept':'text/csv'})
+                      with urllib.request.urlopen(req,timeout=40) as resp:
+                          raw=resp.read(12000)
+                          print('EXPORT',resp.status,resp.headers.get('content-type'),resp.headers.get('content-disposition'),'PREFIX',repr(raw[:160]),'BYTES_LIDOS',len(raw))
+                  except Exception as e:print('ERRO',type(e).__name__,str(e))
+          PY
