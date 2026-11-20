@@ -69,8 +69,27 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  almg-proposicoes-2019-2025:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -e .
+      - name: Baixar proposições estaduais, ementas e situação final documentada
+        run: python scripts/importar_proposicoes_almg.py --inicio 2019 --fim 2025
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historico-almg-proposicoes
+          path: data/multinivel/
+          retention-days: 30
+          if-no-files-found: warn
+
   estimativas:
-    needs: [senate-2019-2023, almg-2019-2025, cmsp-2019-2025]
+    needs: [senate-2019-2023, almg-2019-2025, cmsp-2019-2025, almg-proposicoes-2019-2025]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -86,7 +105,7 @@ jobs:
           pattern: historico-*
           merge-multiple: true
           path: data/multinivel
-      - name: Rodar matriz de 288 especificações sem filtrar p-valores
+      - name: Rodar matriz de 432 especificações sem filtrar p-valores
         run: python scripts/rodar_analises_multinivel.py --dados data/multinivel --saida resultados/multinivel
       - name: Arquivar relatório integral e tabelas
         uses: actions/upload-artifact@v4
