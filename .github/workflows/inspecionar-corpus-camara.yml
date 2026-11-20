@@ -1,0 +1,33 @@
+name: Descobrir partições do corpus ParlaIbero-BR
+
+on:
+  pull_request:
+    paths: ['.github/workflows/inspecionar-corpus-camara.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalogo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Consultar metadados do Dataverse, sem baixar corpus
+        run: |
+          python - <<'PY'
+          import json, urllib.request
+          u='https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/VTXNW3'
+          with urllib.request.urlopen(u, timeout=60) as resp:
+              data=json.load(resp)
+          files=data['data']['latestVersion']['files']
+          print('ARQUIVOS_DATAVERSE', len(files))
+          for f in files:
+              d=f['dataFile']
+              print('ARQUIVO', d.get('id'), d.get('filename'),
+                    d.get('filesize'), d.get('contentType'))
+          PY
