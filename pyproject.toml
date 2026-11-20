@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "difusao-agendas-legislativas"
+version = "0.1.0"
+description = "Coleta e análise reproduzível de discursos legislativos brasileiros"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

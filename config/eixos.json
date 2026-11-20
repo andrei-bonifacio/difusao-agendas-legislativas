@@ -1,0 +1,49 @@
+{
+  "saude": [
+    "saúde",
+    "vacinação",
+    "atenção básica",
+    "hospital",
+    "saúde mental",
+    "medicamento"
+  ],
+  "educacao": [
+    "educação",
+    "escola",
+    "professor",
+    "alfabetização",
+    "universidade",
+    "ensino"
+  ],
+  "seguranca_publica": [
+    "segurança pública",
+    "polícia",
+    "guarda municipal",
+    "violência",
+    "sistema prisional"
+  ],
+  "tributacao": [
+    "tributo",
+    "tributação",
+    "imposto",
+    "isenção fiscal",
+    "reforma tributária",
+    "icms",
+    "iss"
+  ],
+  "politicas_sociais": [
+    "assistência social",
+    "proteção social",
+    "segurança alimentar",
+    "pessoa com deficiência",
+    "situação de rua"
+  ],
+  "pautas_morais_costumes": [
+    "aborto",
+    "liberdade religiosa",
+    "direitos lgbt",
+    "educação sexual",
+    "drogas",
+    "direitos reprodutivos"
+  ]
+}
