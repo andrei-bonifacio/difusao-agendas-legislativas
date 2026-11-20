@@ -65,7 +65,7 @@ def decodificar_rtf_base64(conteudo: str | None) -> tuple[str | None, str]:
 
     # Um texto contendo espaços, pontuação não Base64 ou acentos é uma
     # transcrição já legível, não uma carga RTF em Base64.
-    if any(ord(c) > 127 for c in original) or not re.fullmatch(r"[A-Za-z0-9+/\s=]+", original):
+    if " " in original or any(ord(c) > 127 for c in original) or not re.fullmatch(r"[A-Za-z0-9+/\s=]+", original):
         return limpar_espacos(original), "integral_texto_plano"
 
     try:
