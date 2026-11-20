@@ -165,8 +165,10 @@ def cmsp_projetos(cliente: ClienteHTTP, ano: int) -> list[dict]:
         raise ValueError("CMSP: formato da lista anual não reconhecido")
     resultado = []
     for item in data:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or item.get("tipo") not in {"PL", "PDL", "PR", "PLO", "PLC"}:
             continue
+        if str(item.get("ano")) != str(ano):
+            raise ValueError("CMSP: ano de apresentação inconsistente")
         serial = json.dumps(item, sort_keys=True, ensure_ascii=False)
         identificador = str(item.get("chave") or hashlib.sha256(serial.encode("utf-8")).hexdigest()[:24])
         resultado.append({
@@ -174,6 +176,7 @@ def cmsp_projetos(cliente: ClienteHTTP, ano: int) -> list[dict]:
             "casa": "cmsp", "esfera": "municipal", "municipio": "São Paulo",
             "uf": "SP", "ano": ano,
             "tipo_registro": "proposicao", "id_externo": item.get("chave"),
+            "data_hora": item.get("data"), "tipo_projeto": item.get("tipo"),
             "texto": None, "qualidade_texto": "metadados_projeto",
             "resumo": next((str(v) for k, v in item.items()
                             if k.lower() in ("ementa", "resumo", "descricao") and v), None),
@@ -200,7 +203,8 @@ def cmsp_encerrados(cliente: ClienteHTTP, ano: int) -> list[dict]:
             v = arrays[0]
     if not isinstance(v, list):
         raise ValueError("CMSP: formato encerrados diferente do esperado")
-    return v
+    return [r for r in v if isinstance(r, dict) and
+            r.get("tipo") in {"PL", "PDL", "PR", "PLO", "PLC"}]
 
 
 def salvar_jsonl(arquivo: Path, registros: list[dict]) -> None:
