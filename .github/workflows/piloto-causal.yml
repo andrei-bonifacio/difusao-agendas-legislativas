@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'src/legis/piloto_causal.py'
+      - 'src/legis/coleta/rede.py'
       - 'scripts/executar_piloto_causal.py'
       - 'app/piloto_causal.py'
       - 'tests/test_piloto_causal.py'
