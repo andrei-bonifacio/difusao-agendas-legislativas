@@ -14,9 +14,9 @@ import unicodedata
 UF_TRATADA = "RS"
 UFS_CONTROLE = ("BA", "CE", "GO", "MG", "PA", "PE", "PR", "RJ", "SC", "SP")
 UFS = (UF_TRATADA,) + UFS_CONTROLE
-INICIO = date(2024, 3, 4)
+INICIO = date(2024, 2, 26)
 EVENTO = date(2024, 5, 1)
-SEMANA_TRANSICAO = date(2024, 4, 29)
+SEMANAS_TRANSICAO = (date(2024, 4, 22), date(2024, 4, 29))
 INICIO_POS = date(2024, 5, 6)
 FIM = date(2024, 6, 30)
 SEMANAS_PRE = tuple(INICIO + timedelta(weeks=k) for k in range(8))
@@ -157,7 +157,7 @@ def analisar_piloto(painel: list[dict]) -> dict:
             "choque": "enchentes no Rio Grande do Sul",
             "data_choque": EVENTO.isoformat(),
             "semanas_pre": len(SEMANAS_PRE), "semanas_pos": len(SEMANAS_POS),
-            "semana_excluida": SEMANA_TRANSICAO.isoformat(),
+            "semanas_excluidas": [s.isoformat() for s in SEMANAS_TRANSICAO],
             "interpretacao": "DiD exploratória; NÃO identifica efeito de discursos sobre políticas públicas",
             "unidade": "deputado-semana; zero quando não há discurso",
             "criterio_textual": "dicionário exploratório, sem validação supervisionada",
