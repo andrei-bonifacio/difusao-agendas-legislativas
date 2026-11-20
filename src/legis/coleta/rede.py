@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from http.client import IncompleteRead, RemoteDisconnected, BadStatusLine
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -30,7 +31,7 @@ class ClienteHTTP:
                 if erro.code not in (429, 500, 502, 503, 504) or tentativa == self.tentativas - 1:
                     raise
                 time.sleep(min(2 ** tentativa, 15))
-            except (URLError, TimeoutError):
+            except (URLError, TimeoutError, IncompleteRead, RemoteDisconnected, BadStatusLine, ConnectionResetError):
                 if tentativa == self.tentativas - 1:
                     raise
                 time.sleep(min(2 ** tentativa, 15))
