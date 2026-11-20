@@ -54,6 +54,7 @@ def camara(args) -> list[dict]:
         registros = coletar_discursos(
             deputado_id=deputado_id, data_inicio=args.inicio,
             data_fim=args.fim, max_paginas=args.max_paginas,
+            requisitar=lambda caminho, parametros: cliente.json(BASE_CAMARA + caminho, parametros),
         )
         retorno.extend(normalizar_camara(registro) for registro in registros)
         print(f"Deputado {deputado_id}: {len(registros)} registros", flush=True)
