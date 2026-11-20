@@ -50,6 +50,25 @@ class TestNormalizacao(unittest.TestCase):
         self.assertEqual(a["id_registro"], b["id_registro"])
         self.assertEqual(a["nome_orador"], "Exemplo")
 
+    def test_senado_casas_de_sessao_conjunta(self):
+        congresso = normalizar_senado({"CodigoPronunciamento": "1", "Casa": "Congresso Nacional"})
+        senado = normalizar_senado({"CodigoPronunciamento": "2", "Casa": "Senado Federal"})
+        camara = normalizar_senado({"CodigoPronunciamento": "3", "Casa": "Câmara dos Deputados"})
+        self.assertEqual(congresso["casa"], "congresso_nacional")
+        self.assertEqual(senado["casa"], "senado")
+        self.assertEqual(camara["casa"], "camara_deputados")
+        self.assertEqual(congresso["fonte"], "senado")
+        self.assertEqual(congresso["extra"]["casa_fonte"], "Congresso Nacional")
+        self.assertNotEqual(congresso["id_registro"], senado["id_registro"])
+
+    def test_senado_casa_ausente_usa_senado(self):
+        registro = normalizar_senado({"CodigoPronunciamento": "4"})
+        self.assertEqual(registro["casa"], "senado")
+
+    def test_senado_casa_desconhecida_falha(self):
+        with self.assertRaisesRegex(ValueError, "Casa desconhecida"):
+            normalizar_senado({"CodigoPronunciamento": "5", "Casa": "Assembleia Legislativa"})
+
     def test_importacao_invalida(self):
         with self.assertRaises(ValueError):
             normalizar_importado({"data_hora": "2025-02-30", "texto": "a"}, fonte="x", esfera="municipal", casa="x")

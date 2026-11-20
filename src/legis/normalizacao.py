@@ -113,15 +113,34 @@ def escolher(obj: dict, *nomes: str):
     return None
 
 
+CASAS_SENADO = {
+    "senado federal": "senado",
+    "congresso nacional": "congresso_nacional",
+    "câmara dos deputados": "camara_deputados",
+    "camara dos deputados": "camara_deputados",
+}
+
+
+def mapear_casa_senado(valor: Any) -> str:
+    if valor is None or str(valor).strip() == "":
+        return "senado"
+    chave = " ".join(str(valor).split()).casefold()
+    try:
+        return CASAS_SENADO[chave]
+    except KeyError as exc:
+        raise ValueError(f"Casa desconhecida em pronunciamento do Senado: {valor!r}") from exc
+
+
 def normalizar_senado(obj: dict, texto: str | None = None) -> dict:
     cod = escolher(obj, "CodigoPronunciamento", "codigoPronunciamento", "codigo")
     if cod is None:
         raise ValueError("Pronunciamento sem identificador na fonte")
     data = escolher(obj, "DataPronunciamento", "DataSessao", "Data", "data")
+    casa_fonte = escolher(obj, "Casa")
     return {
         "id_registro": identificador("senado", [cod]),
         "fonte": "senado",
-        "esfera": "federal", "casa": "senado", "uf": escolher(obj, "UfParlamentar", "Uf"),
+        "esfera": "federal", "casa": mapear_casa_senado(casa_fonte), "uf": escolher(obj, "UfParlamentar", "Uf"),
         "municipio": None,
         "id_orador": str(escolher(obj, "CodigoParlamentar", "CodigoSenador") or "") or None,
         "nome_orador": escolher(obj, "NomeAutor", "NomeParlamentar", "NomeSenador", "NomeOrador"),
@@ -132,7 +151,10 @@ def normalizar_senado(obj: dict, texto: str | None = None) -> dict:
         "qualidade_texto": "integral_fonte_oficial" if texto else "metadados_apenas",
         "url_fonte": f"https://legis.senado.leg.br/dadosabertos/discurso/texto-integral/{cod}",
         "id_externo": str(cod), "id_evento": str(escolher(obj, "CodigoSessao") or "") or None,
-        "extra": {"endpoint": "plenario/lista/discursos", "campos_fonte": list(obj)},
+        "extra": {
+            "endpoint": "plenario/lista/discursos", "campos_fonte": list(obj),
+            "casa_fonte": casa_fonte,
+        },
     }
 
 
