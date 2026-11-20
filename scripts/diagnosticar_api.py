@@ -28,7 +28,18 @@ def main():
     itens = consulta.get("dados", [])
     print("CAMARA CAMPOS", json.dumps(estrutura(itens[0]) if itens else {}, ensure_ascii=False))
     if itens:
-        print("CAMARA TAMANHO TRANSCRICAO", len(itens[0].get("transcricao") or ""))
+        raw = itens[0].get("transcricao") or ""
+        print("CAMARA TAMANHO TRANSCRICAO", len(raw))
+        from legis.normalizacao import decodificar_rtf_base64
+        import base64
+        print("CAMARA PREFIXO CODIFICADO", repr(raw[:40]))
+        try:
+            decoded = base64.b64decode(raw, validate=False)
+            print("CAMARA CABECALHO DECODIFICADO", repr(decoded[:35]))
+        except Exception as exc:
+            print("CAMARA ERRO BASE64", type(exc).__name__, str(exc))
+        convertido, status = decodificar_rtf_base64(raw)
+        print("CAMARA STATUS CONVERSAO", status, "CARACTERES", len(convertido or ""))
     consulta = cliente.json("https://legis.senado.leg.br/dadosabertos/plenario/lista/discursos/20250312/20250312.json")
     print("SENADO ESTRUTURA", json.dumps(estrutura(consulta, 3), ensure_ascii=False)[:6000])
     regs = registros_pronunciamentos(consulta)
