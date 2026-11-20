@@ -7,7 +7,7 @@ name = "difusao-agendas-legislativas"
 version = "0.1.0"
 description = "Coleta e análise reproduzível de discursos legislativos brasileiros"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["striprtf>=0.0.26,<1"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
