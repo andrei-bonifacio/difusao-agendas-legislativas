@@ -143,7 +143,12 @@ def cmsp_projetos(cliente: ClienteHTTP, ano: int) -> list[dict]:
     """
     url = f"{CMSP}/ProjetosPorAnoJSON?Ano={ano}"
     raw = cliente.obter(url, accept="text/xml")
-    raiz = ET.fromstring(raw)
+    try:
+        raiz = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        # Não declarar base vazia após receber erro HTML/JSON/portal bloqueado.
+        cabecalho = repr(raw[:100])
+        raise ValueError("CMSP: resposta não XML, início " + cabecalho) from exc
     conteudo = (raiz.text or "").strip()
     if not conteudo:
         for item in raiz.iter():
