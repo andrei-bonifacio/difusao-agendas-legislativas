@@ -83,7 +83,7 @@ Os scripts históricos podem transferir muitos dados e levar tempo; comece sempr
 python scripts/coleta_multinivel.py --ano 2025 --mes 3 --fontes senado almg camara --max-deputados 4
 ~~~
 
-Por padrão, a execução do Senado nessa rotina **não** solicita o texto integral, e o total de deputados é **amostral**. Os manifestos e os JSONL são escritos em \`data/multinivel/2025/03/\`.
+Por padrão, a execução do Senado nessa rotina **não** solicita o texto integral, e o total de deputados é **amostral**. Os manifestos e os JSONL são escritos em `data/multinivel/2025/03/`.
 
 ### Coletas históricas específicas
 
@@ -118,13 +118,13 @@ Arquivos produzidos:
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| \`cobertura_fontes.csv\` | Cobertura e qualidade dos períodos/fonte encontrados nos manifestos |
-| \`atencao_instituicoes_temas.csv\` | Indicadores de atenção temática por casa e mês elegível |
-| \`TODAS_AS_ESTIMATIVAS.csv\` | **Todos os modelos previstos**, inclusive os não significativos ou não estimáveis |
-| \`resumo.json\` | Contagens de modelos estimados, não estimáveis e registros elegíveis |
-| \`RELATORIO_TODOS_OS_RESULTADOS.md\` | Interpretação textual por especificação |
+| `cobertura_fontes.csv` | Cobertura e qualidade dos períodos/fonte encontrados nos manifestos |
+| `atencao_instituicoes_temas.csv` | Indicadores de atenção temática por casa e mês elegível |
+| `TODAS_AS_ESTIMATIVAS.csv` | **Todos os modelos previstos**, inclusive os não significativos ou não estimáveis |
+| `resumo.json` | Contagens de modelos estimados, não estimáveis e registros elegíveis |
+| `RELATORIO_TODOS_OS_RESULTADOS.md` | Interpretação textual por especificação |
 
-A grade implementada contempla **432 tentativas de estimação** (9 relações origem–destino × 6 eixos × 4 defasagens × 2 especificações). **432 não significa 432 estimativas válidas.** Cada linha indica seu \`status\` e, quando aplicável, coeficiente, erro-padrão, intervalo de confiança, p-valor, q-valor de Benjamini–Hochberg, observações e motivo da não estimação.
+A grade implementada contempla **432 tentativas de estimação** (9 relações origem–destino × 6 eixos × 4 defasagens × 2 especificações). **432 não significa 432 estimativas válidas.** Cada linha indica seu `status` e, quando aplicável, coeficiente, erro-padrão, intervalo de confiança, p-valor, q-valor de Benjamini–Hochberg, observações e motivo da não estimação.
 
 **Compromisso editorial:** nenhum modelo é eliminado por resultado não significativo, sinal inesperado ou falha de identificação. “Não estimável” **não é** “estimado como zero”. A classificação lexical atual ainda requer validação humana; as regressões são **associativas, não prova de causalidade**.
 
