@@ -32,6 +32,27 @@ class TestArmazenamento(unittest.TestCase):
             self.assertEqual(len(ler_jsonl(caminho)), 1)
             self.assertEqual(auditar(ler_jsonl(caminho))["duplicatas"], 0)
 
+    def test_incremental_atualiza_resumo_para_texto(self):
+        base = {
+            "data_hora": "2025-01-01", "resumo": "Resumo do discurso",
+            "id_externo": "77", "url_fonte": "https://exemplo.org/77",
+        }
+        resumo = normalizar_importado(
+            base, fonte="camara_teste", esfera="municipal", casa="camara_teste",
+        )
+        completo = normalizar_importado(
+            {**base, "texto": "Texto integral"}, fonte="camara_teste",
+            esfera="municipal", casa="camara_teste",
+        )
+        self.assertEqual(resumo["id_registro"], completo["id_registro"])
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "corpus.jsonl"
+            salvar_incremental(caminho, [resumo])
+            salvar_incremental(caminho, [completo])
+            registros = ler_jsonl(caminho)
+            self.assertEqual(len(registros), 1)
+            self.assertEqual(registros[0]["texto"], "Texto integral")
+
     def test_incremental_serializa_leituras_concorrentes(self):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = Path(pasta) / "corpus.jsonl"

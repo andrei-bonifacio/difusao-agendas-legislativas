@@ -69,6 +69,24 @@ class TestNormalizacao(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Casa desconhecida"):
             normalizar_senado({"CodigoPronunciamento": "5", "Casa": "Assembleia Legislativa"})
 
+    def test_importacao_id_estavel_ao_enriquecer(self):
+        base = {"data_hora": "2025-01-01", "resumo": "Resumo", "id_externo": "abc"}
+        resumo = normalizar_importado(base, fonte="x", esfera="municipal", casa="x")
+        completo = normalizar_importado(
+            {**base, "texto": "Texto integral"}, fonte="x", esfera="municipal", casa="x",
+        )
+        self.assertEqual(resumo["id_registro"], completo["id_registro"])
+        self.assertEqual(completo["texto"], "Texto integral")
+
+    def test_importacao_id_sem_externo_ignora_resumo_e_texto(self):
+        base = {"data_hora": "01/01/2025", "id_orador": "7", "url_fonte": "https://exemplo.org/7"}
+        resumo = normalizar_importado({**base, "resumo": "Resumo"}, fonte="x", esfera="municipal", casa="x")
+        completo = normalizar_importado(
+            {**base, "resumo": "Outro resumo", "texto": "Texto integral"},
+            fonte="x", esfera="municipal", casa="x",
+        )
+        self.assertEqual(resumo["id_registro"], completo["id_registro"])
+
     def test_importacao_invalida(self):
         with self.assertRaises(ValueError):
             normalizar_importado({"data_hora": "2025-02-30", "texto": "a"}, fonte="x", esfera="municipal", casa="x")

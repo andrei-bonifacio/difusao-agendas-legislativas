@@ -159,13 +159,17 @@ def normalizar_senado(obj: dict, texto: str | None = None) -> dict:
 
 
 def normalizar_importado(dado: dict, *, fonte: str, esfera: str, casa: str) -> dict:
-    campos = ["id_externo", "data_hora", "id_orador", "texto", "resumo"]
     data = data_iso(dado.get("data_hora"))
     texto = limpar_espacos(dado.get("texto"))
     if not data or not (texto or dado.get("resumo")):
         raise ValueError("Importação requer data_hora válida e texto ou resumo")
+    id_externo = dado.get("id_externo")
+    if id_externo not in (None, ""):
+        identificadores = [id_externo]
+    else:
+        identificadores = [data, dado.get("id_orador"), dado.get("url_fonte")]
     return {
-        "id_registro": identificador(fonte, [dado.get(campo) for campo in campos]),
+        "id_registro": identificador(fonte, identificadores),
         "fonte": fonte, "esfera": esfera, "casa": casa,
         "uf": dado.get("uf"), "municipio": dado.get("municipio"),
         "id_orador": dado.get("id_orador"), "nome_orador": dado.get("nome_orador"),
