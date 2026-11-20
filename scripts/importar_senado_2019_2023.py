@@ -104,7 +104,7 @@ def main():
         pasta = destino / ano / numero
         pasta.mkdir(parents=True, exist_ok=True)
         salvar_jsonl(pasta / "senado.jsonl", registros)
-        manifest_path = pasta / "manifesto.json"
+        manifest_path = pasta / "manifesto_senado.json"
         antigo = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
         antigo["periodo"] = [mes + "-01", mes + "-28"]
         antigo["data_extracao"] = datetime.now(timezone.utc).isoformat()
