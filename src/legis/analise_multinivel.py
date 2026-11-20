@@ -81,7 +81,7 @@ def preparar_registros(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Mantém separação de fala integral, resumo ALMG e projetos CMSP."""
     resumo = []
     cobertura = []
-    for manifesto_path in root.glob("[0-9][0-9][0-9][0-9]/[0-1][0-9]/manifesto.json"):
+    for manifesto_path in root.glob("[0-9][0-9][0-9][0-9]/[0-1][0-9]/manifesto*.json"):
         manifest = json.loads(manifesto_path.read_text(encoding="utf-8"))
         periodo = manifest.get("periodo")
         for fonte, info in manifest.get("fontes", {}).items():
