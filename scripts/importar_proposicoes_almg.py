@@ -6,6 +6,7 @@ import csv
 from datetime import datetime, timezone
 import io
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -57,6 +58,8 @@ def ler_csv(bruto: bytes) -> list[dict]:
 def coletar_ano(cliente: ClienteHTTP, ano: int) -> tuple[list[dict], str]:
     url = f"https://dadosabertos.almg.gov.br/arquivo/proposicoes/download?ano={ano}&tipo=CSV"
     bruto = cliente.obter(url, accept="text/csv")
+    if not bruto:
+        raise ValueError("resposta_sem_conteudo_204_ou_zero_bytes")
     dados = ler_csv(bruto)
     saida = []
     for item in dados:
@@ -96,6 +99,7 @@ def main():
         p.error("Intervalo fora de 2019–2025")
     cliente = ClienteHTTP(intervalo=1.5, tentativas=5)
     total = 0
+    ocorrencias = []
     for ano in range(args.inicio, args.fim+1):
         try:
             itens, url = coletar_ano(cliente, ano)
@@ -133,10 +137,32 @@ def main():
             if sem_data:
                 print("ALMG_SEM_DATA", ano, sem_data, flush=True)
         except Exception as exc:
+            ocorrencias.append({"ano": ano, "tipo": type(exc).__name__, "motivo": str(exc)})
             print("ALMG_PROPOSICOES_ERRO", ano, type(exc).__name__, str(exc), flush=True)
-    print("ALMG_PROPOSICOES_TOTAL", total)
-    if total == 0:
-        raise RuntimeError("A API ALMG /arquivo/proposicoes/download retornou HTTP 204 sem conteúdo em todos os anos; fonte marcada INDISPONÍVEL, não como total zero.")
+    args.destino.mkdir(parents=True, exist_ok=True)
+    status = {
+        "fonte": "ALMG CSV anual de proposições",
+        "anos_consultados": list(range(args.inicio, args.fim + 1)),
+        "registros_recebidos": total,
+        "status": "indisponivel" if total == 0 else ("parcial" if ocorrencias else "disponivel"),
+        "falhas": ocorrencias,
+        "observacao": "Indisponibilidade da fonte não representa zero proposições; dados não foram imputados.",
+    }
+    (args.destino / "status_exportacao_almg_proposicoes.json").write_text(
+        json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print("ALMG_PROPOSICOES_STATUS", json.dumps(status, ensure_ascii=False), flush=True)
+    resumo = os.environ.get("GITHUB_STEP_SUMMARY")
+    if resumo:
+        with open(resumo, "a", encoding="utf-8") as f:
+            f.write("### ALMG: exportação anual de proposições\\n\\n")
+            f.write(f"**Estado:** {status['status']} · **Registros recebidos:** {total}\\n\\n")
+            f.write("Não foram imputados zeros nem classificadas ausências como rejeição de projetos.\\n")
+    if ocorrencias:
+        print("::warning::ALMG: consulte status_exportacao_almg_proposicoes.json; há períodos sem dados")
+    inesperados = [x for x in ocorrencias if x["motivo"] != "resposta_sem_conteudo_204_ou_zero_bytes"]
+    if inesperados:
+        raise RuntimeError("Falhas inesperadas de coleta: consulte status_exportacao_almg_proposicoes.json")
 
 
 if __name__ == "__main__":
