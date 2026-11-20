@@ -77,6 +77,22 @@ class TestPilotoCausal(unittest.TestCase):
         self.assertEqual(saida["amostra"]["n_discursos_com_texto"], 0)
         self.assertEqual(saida["amostra"]["frac_sem_transcricao"], 1.0)
 
+    def test_painel_completo_e_aceito(self):
+        painel = painel_balanceado(_pessoas(), [])
+        saida = analisar_piloto(painel)
+        self.assertEqual(saida["amostra"]["n_deputado_semanas"],
+                         len(UFS) * len(SEMANAS))
+
+    def test_painel_rejeita_semana_duplicada_com_falta_compensatoria(self):
+        painel = painel_balanceado(_pessoas(), [])
+        removida = painel.pop(0)
+        duplicada = next(r for r in painel
+                         if r["id_deputado"] == "2" and r["semana"] == removida["semana"])
+        painel.append(dict(duplicada))
+        self.assertEqual(len(painel), len(UFS) * len(SEMANAS))
+        with self.assertRaises(ValueError):
+            analisar_piloto(painel)
+
 
 if __name__ == "__main__":
     unittest.main()

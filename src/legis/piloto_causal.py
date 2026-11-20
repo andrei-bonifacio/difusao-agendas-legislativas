@@ -126,8 +126,14 @@ def analisar_piloto(painel: list[dict]) -> dict:
                       for uf in UFS}
     if not membros_por_uf["RS"] or not all(membros_por_uf[uf] for uf in UFS_CONTROLE):
         raise ValueError("Pelo menos um estado não foi representado")
-    if n_membros * len(SEMANAS) != len(painel):
-        raise ValueError("Painel desequilibrado ou com observações duplicadas")
+    semanas_por_deputado = defaultdict(set)
+    for linha in painel:
+        semanas_por_deputado[linha["id_deputado"]].add(linha["semana"])
+    if sum(len(semanas) for semanas in semanas_por_deputado.values()) != len(painel):
+        raise ValueError("Painel com observações duplicadas para o mesmo deputado e semana")
+    semanas_esperadas = {s.isoformat() for s in SEMANAS}
+    if any(semanas != semanas_esperadas for semanas in semanas_por_deputado.values()):
+        raise ValueError("Painel desequilibrado: cada deputado deve ter todas as semanas do piloto")
     total_discursos = sum(r["discursos"] for r in painel)
     discursos_com_texto = sum(r["discursos_com_texto"] for r in painel)
     principal = _medias_diD(painel)
