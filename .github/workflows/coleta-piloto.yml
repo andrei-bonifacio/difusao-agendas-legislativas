@@ -25,6 +25,10 @@ jobs:
       - name: Coletar Câmara em amostra de deputados
         if: always()
         run: python scripts/coletar_corpus.py camara --inicio 2025-03-01 --fim 2025-03-31 --limite-deputados 2 --max-paginas 1
+      - name: Verificar estrutura original das APIs
+        if: always()
+        continue-on-error: true
+        run: python scripts/diagnosticar_api.py
       - name: Auditar registros
         if: always()
         run: python scripts/coletar_corpus.py auditar > auditoria.json
