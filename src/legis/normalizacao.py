@@ -63,20 +63,15 @@ def decodificar_rtf_base64(conteudo: str | None) -> tuple[str | None, str]:
     if original.lstrip().startswith(r"{\rtf"):
         return converter_rtf(original)
 
-    # Um texto contendo espaços, pontuação não Base64 ou acentos é uma
-    # transcrição já legível, não uma carga RTF em Base64.
-    if " " in original or any(ord(c) > 127 for c in original) or not re.fullmatch(r"[A-Za-z0-9+/\s=]+", original):
-        return limpar_espacos(original), "integral_texto_plano"
-
+    # Só tratamos a string como Base64 quando ela decodifica para RTF; caso
+    # contrário é a própria transcrição em texto plano, mesmo sem espaços.
     try:
         bruto = base64.b64decode(original, validate=False)
-        rtf = bruto.decode("cp1252")
-        if rtf.lstrip().startswith(r"{\rtf"):
-            return converter_rtf(rtf)
-        # Não inferir a codificação de conteúdos binários desconhecidos.
-        return None, "formato_desconhecido"
-    except (ValueError, UnicodeError) as exc:
-        return None, "falha_conversao_" + type(exc).__name__
+        if bruto.lstrip().startswith(b"{\\rtf"):
+            return converter_rtf(bruto.decode("cp1252"))
+    except (ValueError, UnicodeError):
+        pass
+    return limpar_espacos(original), "integral_texto_plano"
 
 
 
