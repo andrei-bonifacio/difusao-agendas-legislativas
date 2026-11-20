@@ -1,0 +1,40 @@
+name: Piloto causal - enchentes 2024
+
+on:
+  pull_request:
+    paths:
+      - 'src/legis/piloto_causal.py'
+      - 'scripts/executar_piloto_causal.py'
+      - 'app/piloto_causal.py'
+      - 'tests/test_piloto_causal.py'
+      - '.github/workflows/piloto-causal.yml'
+  workflow_dispatch:
+
+jobs:
+  piloto-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar dependências
+        run: python -m pip install -e .
+      - name: Testar modelos
+        run: python -m unittest discover -s tests -v
+      - name: Coletar discursos reais e estimar o piloto
+        run: python scripts/executar_piloto_causal.py --deputados-por-uf 12 --max-paginas 5
+      - name: Inspecionar existência e formato dos resultados
+        run: |
+          python -c "import json,csv; from pathlib import Path; p=Path('piloto/outputs'); r=json.loads((p/'resultado.json').read_text()); assert r['amostra']['n_parlamentares'] == 132; assert len(list(csv.DictReader((p/'painel_deputado_semana.csv').open()))) == 2112; assert r['amostra']['n_discursos'] > 0"
+      - name: Publicar resultado e painel
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: piloto-causal-resultados
+          path: |
+            piloto/outputs/*.csv
+            piloto/outputs/resultado.json
+          if-no-files-found: warn
+          retention-days: 30
