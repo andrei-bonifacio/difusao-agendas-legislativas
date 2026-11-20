@@ -1,0 +1,129 @@
+"""Esquema homogêneo, proveniência e IDs estáveis para múltiplas fontes."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import re
+from datetime import datetime
+from typing import Any
+
+CAMPOS = (
+    "id_registro", "fonte", "esfera", "casa", "uf", "municipio",
+    "id_orador", "nome_orador", "partido", "data_hora",
+    "tipo_registro", "resumo", "texto", "qualidade_texto", "url_fonte",
+    "id_externo", "id_evento", "extra",
+)
+
+
+def data_iso(valor: Any) -> str | None:
+    if valor is None or str(valor).strip() == "":
+        return None
+    texto = str(valor).strip()
+    if len(texto) == 8 and texto.isdigit():
+        return datetime.strptime(texto, "%Y%m%d").date().isoformat()
+    try:
+        return datetime.fromisoformat(texto.replace("Z", "+00:00")).isoformat()
+    except ValueError:
+        try:
+            return datetime.strptime(texto[:10], "%d/%m/%Y").date().isoformat()
+        except ValueError:
+            return None
+
+
+def identificador(fonte: str, identificadores: list[Any]) -> str:
+    chave = json.dumps([fonte, *identificadores], ensure_ascii=False, sort_keys=True, default=str)
+    return fonte + ":" + hashlib.sha256(chave.encode("utf-8")).hexdigest()[:24]
+
+
+def limpar_espacos(texto: str | None) -> str:
+    return re.sub(r"[ \t]+", " ", re.sub(r"\r\n?", "\n", texto or "")).strip()
+
+
+def decodificar_rtf_base64(conteudo: str | None) -> tuple[str | None, str]:
+    """Decodifica os discursos da Câmara: Base64 -> RTF Windows-1252 -> texto."""
+    if not conteudo:
+        return None, "sem_texto"
+    try:
+        bruto = base64.b64decode(conteudo, validate=True)
+        rtf = bruto.decode("cp1252")
+        if not rtf.lstrip().startswith(r"{\rtf"):
+            return None, "formato_desconhecido"
+        from striprtf.striprtf import rtf_to_text
+        texto = limpar_espacos(rtf_to_text(rtf))
+        return (texto if texto else None), ("integral_convertido_rtf" if texto else "texto_vazio")
+    except (ValueError, UnicodeError, ImportError, Exception) as exc:
+        # Não transformar texto inválido em discurso.
+        return None, "falha_conversao_" + type(exc).__name__
+
+
+def normalizar_camara(dado: dict) -> dict:
+    bruta = dado.get("transcricao_bruta")
+    texto, qualidade = decodificar_rtf_base64(bruta)
+    resumo = dado.get("sumario")
+    externo = dado.get("idDiscurso") or dado.get("id")
+    identificadores = [externo, dado.get("id_parlamentar"), dado.get("id_evento"), dado.get("data_hora"), resumo]
+    return {
+        "id_registro": identificador("camara_deputados", identificadores),
+        "fonte": "camara_deputados",
+        "esfera": "federal", "casa": "camara_deputados", "uf": None, "municipio": None,
+        "id_orador": str(dado.get("id_parlamentar")) if dado.get("id_parlamentar") is not None else None,
+        "nome_orador": None, "partido": None,
+        "data_hora": data_iso(dado.get("data_hora")), "tipo_registro": dado.get("tipo_discurso"),
+        "resumo": resumo, "texto": texto,
+        "qualidade_texto": qualidade if texto else ("resumo_apenas" if resumo else qualidade),
+        "url_fonte": dado.get("url_original"), "id_externo": str(externo) if externo else None,
+        "id_evento": str(dado.get("id_evento")) if dado.get("id_evento") else None,
+        "extra": {"endpoint": "deputados/{id}/discursos", "raw_disponivel": bool(bruta)},
+    }
+
+
+def escolher(obj: dict, *nomes: str):
+    """Busca ignorando maiúsculas, sem adivinhar campos semanticamente distintos."""
+    mapa = {str(chave).lower(): valor for chave, valor in obj.items()}
+    for nome in nomes:
+        if nome.lower() in mapa and mapa[nome.lower()] not in ("", None):
+            return mapa[nome.lower()]
+    return None
+
+
+def normalizar_senado(obj: dict, texto: str | None = None) -> dict:
+    cod = escolher(obj, "CodigoPronunciamento", "codigoPronunciamento", "codigo")
+    if cod is None:
+        raise ValueError("Pronunciamento sem identificador na fonte")
+    data = escolher(obj, "DataPronunciamento", "DataSessao", "Data", "data")
+    return {
+        "id_registro": identificador("senado", [cod]),
+        "fonte": "senado",
+        "esfera": "federal", "casa": "senado", "uf": escolher(obj, "UfParlamentar", "Uf"),
+        "municipio": None,
+        "id_orador": str(escolher(obj, "CodigoParlamentar", "CodigoSenador") or "") or None,
+        "nome_orador": escolher(obj, "NomeParlamentar", "NomeSenador", "NomeOrador"),
+        "partido": escolher(obj, "SiglaPartido", "Partido"),
+        "data_hora": data_iso(data), "tipo_registro": escolher(obj, "TipoDiscurso", "TipoUsoPalavra"),
+        "resumo": escolher(obj, "Resumo", "Assunto", "Sumario"),
+        "texto": limpar_espacos(texto) if texto else None,
+        "qualidade_texto": "integral_fonte_oficial" if texto else "metadados_apenas",
+        "url_fonte": f"https://legis.senado.leg.br/dadosabertos/discurso/texto-integral/{cod}",
+        "id_externo": str(cod), "id_evento": str(escolher(obj, "CodigoSessao") or "") or None,
+        "extra": {"endpoint": "plenario/lista/discursos", "campos_fonte": list(obj)},
+    }
+
+
+def normalizar_importado(dado: dict, *, fonte: str, esfera: str, casa: str) -> dict:
+    campos = ["id_externo", "data_hora", "id_orador", "texto", "resumo"]
+    data = data_iso(dado.get("data_hora"))
+    texto = limpar_espacos(dado.get("texto"))
+    if not data or not (texto or dado.get("resumo")):
+        raise ValueError("Importação requer data_hora válida e texto ou resumo")
+    return {
+        "id_registro": identificador(fonte, [dado.get(campo) for campo in campos]),
+        "fonte": fonte, "esfera": esfera, "casa": casa,
+        "uf": dado.get("uf"), "municipio": dado.get("municipio"),
+        "id_orador": dado.get("id_orador"), "nome_orador": dado.get("nome_orador"),
+        "partido": dado.get("partido"), "data_hora": data,
+        "tipo_registro": dado.get("tipo_registro"), "resumo": dado.get("resumo"),
+        "texto": texto or None, "qualidade_texto": "integral_importado_nao_auditado" if texto else "resumo_apenas",
+        "url_fonte": dado.get("url_fonte"), "id_externo": dado.get("id_externo"),
+        "id_evento": dado.get("id_evento"), "extra": {"proveniencia": "importacao"},
+    }
