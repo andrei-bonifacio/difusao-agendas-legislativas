@@ -1,8 +1,9 @@
-name: Descobrir partições do corpus ParlaIbero-BR
+name: Auditoria de disponibilidade do corpus ParlaIbero-BR
 
 on:
   pull_request:
-    paths: ['.github/workflows/inspecionar-corpus-camara.yml']
+    paths:
+      - '.github/workflows/inspecionar-corpus-camara.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,17 +18,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Consultar metadados do Dataverse, sem baixar corpus
+      - name: Consultar catálogo Dataverse; registrar bloqueio sem inventar cobertura
         run: |
           python - <<'PY'
-          import json, urllib.request
-          u='https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/VTXNW3'
-          with urllib.request.urlopen(u, timeout=60) as resp:
-              data=json.load(resp)
-          files=data['data']['latestVersion']['files']
-          print('ARQUIVOS_DATAVERSE', len(files))
-          for f in files:
-              d=f['dataFile']
-              print('ARQUIVO', d.get('id'), d.get('filename'),
-                    d.get('filesize'), d.get('contentType'))
+          import json, os, urllib.request, urllib.error
+          from pathlib import Path
+          url='https://dataverse.harvard.edu/api/datasets/:persistentId/?persistentId=doi:10.7910/DVN/VTXNW3'
+          status={'fonte':'ParlaIbero-BR, Harvard Dataverse','url':url,'disponivel':False,'arquivos':[]}
+          try:
+              req=urllib.request.Request(url, headers={'User-Agent':'PesquisaAgendasLegislativas/1.0','Accept':'application/json'})
+              with urllib.request.urlopen(req, timeout=60) as resp:
+                  dados=json.load(resp)
+              status['arquivos']=[{'id':f['dataFile'].get('id'),
+                                   'nome':f['dataFile'].get('filename'),
+                                   'tamanho':f['dataFile'].get('filesize')}
+                                  for f in dados['data']['latestVersion']['files']]
+              status['disponivel']=True
+              status['resultado']='catalogo_consultado'
+              print('ARQUIVOS_DATAVERSE',len(status['arquivos']))
+          except urllib.error.HTTPError as exc:
+              status['resultado']='acesso_bloqueado_http_'+str(exc.code)
+              if exc.code != 403:
+                  raise
+              print('::warning::ParlaIbero-BR: servidor Dataverse respondeu 403. Corpus não obtido.')
+          Path('auditoria_parlaibero.json').write_text(json.dumps(status,ensure_ascii=False,indent=2),encoding='utf-8')
+          if os.getenv('GITHUB_STEP_SUMMARY'):
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as summary:
+                  summary.write('### ParlaIbero-BR\n\n')
+                  summary.write('Estado: **'+status['resultado']+'**. Não representa cobertura de discursos da Câmara.\n')
           PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auditoria-parlaibero
+          path: auditoria_parlaibero.json
+          if-no-files-found: warn
+          retention-days: 30
