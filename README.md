@@ -1,53 +1,75 @@
 # Difusão de agendas legislativas
 
-Pesquisa sobre a circulação de debates, argumentos e propostas de políticas públicas entre Câmara dos Deputados, Senado Federal, assembleias legislativas e câmaras municipais brasileiras.
+Pesquisa sobre circulação de debates, argumentos e propostas de políticas públicas entre Câmara dos Deputados, Senado, assembleias e câmaras municipais brasileiras.
 
-**Estado:** estrutura inicial e piloto técnico. Não há resultados empíricos publicados.
+**Estado atual: infraestrutura e coletores-piloto federais. Não há resultados empíricos validados de PLN ou causalidade.**
 
-## Eixos
+## Seis eixos
+
 Saúde; educação; segurança pública; tributação; políticas sociais; pautas morais e de costumes.
 
-## Escopo e desenho
-- Unidade textual: pronunciamento identificado com autor, casa, data, link e proveniência.
-- Objetos institucionais: proposições, votações, normas e regulamentações.
-- Indicadores futuros: atenção temática, posicionamento sobre medidas concretas, similaridade semântica, referências explícitas e defasagens entre casas.
-- Análise futura: painéis temporais e estudos de tramitação, sem interpretar associação como causalidade.
-- Classificador atual: **heurística exploratória de palavras-chave aplicada ao sumário**, não é análise de sentimento, nem inferência de posicionamento político.
+## Ambiente
 
-## Execução local
-Python 3.11+.
+Python 3.11+. Para instalar a biblioteca e executar os testes:
 
 ~~~bash
 python -m pip install -e .
-python scripts/coletar_camara.py --deputado-id 204532 --max-paginas 1
 python -m unittest discover -s tests -v
+~~~
+
+## Coletar e padronizar (pilotos)
+
+Atenção: cada comando faz requisições reais às APIs públicas (é necessária conexão à internet). Limites explícitos evitam sobrecarga. A saída fica em data/processed/corpus.jsonl, fora do Git.
+
+~~~bash
+# Câmara Federal: período e número de deputados/páginas limitados
+python scripts/coletar_corpus.py camara --inicio 2025-01-01 --fim 2025-01-31 --limite-deputados 5 --max-paginas 1
+
+# Senado: amostra pequena de um dia, com transcrição quando disponível
+python scripts/coletar_corpus.py senado --inicio 2025-03-12 --fim 2025-03-12 --limite 10 --texto-integral
+
+# Verificar duplicatas, faltantes e proporção de textos completos
+python scripts/coletar_corpus.py auditar
+~~~
+
+Os registros são padronizados com origem institucional, autor (quando fornecido), data, texto, qualidade, URL e ID determinístico. Novas coletas são deduplicadas.
+
+O coletor da Câmara pode decodificar Base64/RTF para texto, mas não inventa transcrições onde houver somente resumo. O coletor do Senado usa o endpoint por período e, opcionalmente, o endpoint do texto integral.
+
+## Ingestão de outras casas
+
+Para integrar registros oficiais de assembleias e câmaras municipais, ainda sem API automatizada validada:
+
+~~~bash
+python scripts/coletar_corpus.py importar-csv --entrada dados_locais.csv --fonte cms_sp --casa camara_municipal_sp --esfera municipal
+~~~
+
+CSV obrigatório: data_hora, url_fonte e texto ou resumo. Opcionalmente: nome_orador, id_orador, id_externo, uf, municipio, partido, tipo_registro, id_evento. Dados importados precisam ser auditados.
+
+## Dashboard
+
+~~~bash
 python -m pip install -r requirements-app.txt
 streamlit run app/app.py
 ~~~
 
-Para coletar outros parlamentares: altere o ID. Os arquivos gerados são gravados em data/processed/ (não versionados). **O exemplo de ID serve somente para exercitar a API e não representa amostra válida de pesquisa.**
+O dashboard só mostra o corpus local existente, com indicadores de qualidade e consultas às fontes. Os seis eixos ainda não dispõem de modelos supervisionados validados; existe somente uma taxonomia heurística preliminar em config/eixos.json.
 
-## Fontes e limitações
-- Câmara dos Deputados: https://dadosabertos.camara.leg.br/swagger/api.html (GET /deputados/{id}/discursos).
-- Senado Federal: https://www12.senado.leg.br/dados-abertos/legislativo/plenario/pronunciamentos-de-senadores .
-- Assembleias e municípios: integração dependente de auditoria de cobertura e formato.
-- A API da Câmara pode fornecer transcrições em Base64/RTF; esta versão **não converte transcrições** nem afirma que os sumários sejam discursos completos.
-- A classificação automática deverá ser validada contra amostra anotada manualmente antes de qualquer conclusão substantiva.
-- Não existem ainda cargas históricas completas, vínculos com proposições ou análises econométricas.
+## GitHub Actions
 
-## Organização
-- src/legis/coleta/: conectores.
-- src/legis/nlp/: protótipos de classificação.
-- config/: taxonomia e fontes.
-- data/processed/: dados processados locais (ignorados pelo Git).
-- app/: interface.
-- tests/: testes automatizados.
-- .github/workflows/: CI de testes; sem coleta periódica até validarmos cobertura.
+- Testes: execução em pushes e pull requests.
+- Coleta piloto: execução automática num pull request que altere o pipeline, além de execução manual; coleta **somente amostras federais limitadas** e disponibiliza JSONL e auditoria como artefatos privados por 7 dias.
+- Coleta histórica total não está ativada até que os endpoints e a cobertura sejam auditados.
 
-## Próximos passos
-1. Inventariar disponibilidade e cobertura das transcrições para cada casa.
-2. Validar extração de texto integral e padronização de IDs de autores e sessões.
-3. Construir corpus auditável com versões e deduplicação.
-4. Anotar amostra balanceada pelos seis eixos; treinar e validar modelos.
-5. Relacionar discursos a proposições e normas.
-6. Estimar indicadores de difusão e desenvolver visualizações.
+## Fontes e método
+
+Confira docs/fontes_e_cobertura.md para instituições, limites legais/técnicos, dicionário de dados e recomendações de auditoria. A fonte deve ser verificável; contagens não devem ser comparadas entre casas com cobertura desigual.
+
+## Próximas etapas
+
+1. Confirmar os coletores com respostas reais dos portais, corrigindo eventuais diferenças de esquema.
+2. Auditar cobertura temporal e executar coleta histórica por lotes com armazenamento externo.
+3. Criar extração e segmentação automatizada das sessões das assembleias e câmaras municipais.
+4. Vincular pronunciamentos a proposições, tramitação, leis e regulamentações.
+5. Produzir anotações humanas e validar modelos de tema, sentimento e posicionamento.
+6. Construir indicadores comparáveis de difusão, redes, dinâmica temporal e políticas públicas.

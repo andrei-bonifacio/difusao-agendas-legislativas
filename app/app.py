@@ -1,52 +1,56 @@
-"""Painel exploratório: mostra somente registros efetivamente coletados."""
-from __future__ import annotations
-
-import json
+"""Dashboard descritivo de registros reais; não apresenta inferências de PLN não validadas."""
 from pathlib import Path
+import json
 
 import pandas as pd
 import streamlit as st
 
 RAIZ = Path(__file__).resolve().parents[1]
-ARQUIVO = RAIZ / "data/processed/discursos_camara.jsonl"
+CORPUS = RAIZ / "data/processed/corpus.jsonl"
 st.set_page_config(page_title="Agendas legislativas", layout="wide")
 st.title("Difusão de agendas legislativas")
-st.caption("Protótipo exploratório: dados reais da API quando disponíveis; sem índices de sentimento ou causalidade.")
+st.caption("Visualização exploratória de registros coletados. Ainda não representa análise de difusão, sentimento ou posicionamento político.")
 
-if not ARQUIVO.exists() or ARQUIVO.stat().st_size == 0:
-    st.info("Ainda não há registros processados. Execute o coletor piloto conforme o README.")
+if not CORPUS.exists() or CORPUS.stat().st_size == 0:
+    st.info("Ainda não existem dados no corpus local. Consulte docs/fontes_e_cobertura.md e execute um coletor.")
     st.stop()
 
-registros = []
-with ARQUIVO.open(encoding="utf-8") as f:
-    for linha in f:
-        if linha.strip():
-            registros.append(json.loads(linha))
+with CORPUS.open(encoding="utf-8") as fp:
+    registros = [json.loads(linha) for linha in fp if linha.strip()]
 if not registros:
-    st.info("O arquivo local não contém registros.")
+    st.info("Corpus sem registros.")
     st.stop()
-
 df = pd.DataFrame(registros)
-df["data_hora"] = pd.to_datetime(df["data_hora"], errors="coerce")
-df["eixos_preliminares"] = df["eixos_preliminares"].apply(
-    lambda valores: valores if isinstance(valores, list) else []
-)
-eixos = sorted({eixo for valores in df["eixos_preliminares"] for eixo in valores})
-escolha = st.selectbox("Eixo temático", ["Todos"] + eixos)
-visao = df if escolha == "Todos" else df[df["eixos_preliminares"].apply(lambda x: escolha in x)]
-st.metric("Registros na seleção", len(visao))
-st.warning("Categorias obtidas por expressões no sumário; não constituem validação semântica ou de posicionamento.")
+df["data_hora"] = pd.to_datetime(df["data_hora"], errors="coerce", utc=True)
+df["mes"] = df["data_hora"].dt.tz_convert("America/Sao_Paulo").dt.tz_localize(None).dt.to_period("M").dt.to_timestamp()
+opcoes_casas = sorted(df["casa"].dropna().unique().tolist())
+opcoes_qualidade = sorted(df["qualidade_texto"].dropna().unique().tolist())
 
-series = visao.dropna(subset=["data_hora"]).copy()
-if not series.empty:
-    series["mes"] = series["data_hora"].dt.to_period("M").dt.to_timestamp()
-    frequencia = series.groupby("mes").size().rename("discursos")
-    st.subheader("Registros por mês")
-    st.line_chart(frequencia)
-else:
-    st.info("Sem datas válidas nos registros selecionados.")
+c1, c2 = st.columns(2)
+with c1:
+    casa = st.multiselect("Casas legislativas", opcoes_casas, default=opcoes_casas)
+with c2:
+    qualidade = st.multiselect("Qualidade do texto", opcoes_qualidade, default=opcoes_qualidade)
 
-colunas = ["data_hora", "id_parlamentar", "sumario", "url_original", "eixos_preliminares"]
-st.subheader("Registros e fontes")
-st.dataframe(visao[colunas], hide_index=True, use_container_width=True)
-st.caption("Próximas versões: comparar casas, transcrições completas, proposições e difusão temporal.")
+recorte = df[df["casa"].isin(casa) & df["qualidade_texto"].isin(qualidade)].copy()
+a, b, c = st.columns(3)
+a.metric("Registros", len(recorte))
+b.metric("Com texto integral", int(recorte["texto"].notna().sum()))
+c.metric("Casas representadas", int(recorte["casa"].nunique()))
+st.warning("Cobertura e formatos diferem entre as casas. Contagens brutas não medem atenção política comparável.")
+
+if not recorte.empty:
+    tendencia = recorte.dropna(subset=["mes"]).groupby(["mes", "casa"]).size().unstack(fill_value=0)
+    if not tendencia.empty:
+        st.subheader("Registros por mês e casa")
+        st.line_chart(tendencia)
+    st.subheader("Registros e fontes originais")
+    colunas = ["data_hora", "casa", "nome_orador", "id_orador", "partido", "resumo", "qualidade_texto", "url_fonte"]
+    st.dataframe(recorte[colunas].fillna(""), hide_index=True, use_container_width=True)
+    st.download_button(
+        "Exportar seleção em CSV",
+        recorte[colunas].to_csv(index=False).encode("utf-8-sig"),
+        "selecao_discursos.csv", mime="text/csv",
+    )
+
+st.caption("Próximas etapas: cobertura temporal auditada, classificação supervisionada dos seis eixos e vinculação a proposições.")
