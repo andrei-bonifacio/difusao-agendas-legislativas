@@ -1,0 +1,45 @@
+name: Reestimacao econometrica do piloto
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/reestimar_econometria.py'
+      - 'docs/resultados_econometricos_piloto_2024.md'
+      - '.github/workflows/reestimar-econometria.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  reproducao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar dependencias estatisticas
+        run: python -m pip install pandas numpy statsmodels
+      - name: Recuperar base real do piloto
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 44792670533
+          name: piloto-causal-resultados
+          path: entrada
+          github-token: ${{ github.token }}
+      - name: Reestimar
+        run: python scripts/reestimar_econometria.py --painel entrada/painel_deputado_semana.csv --saida saida
+      - name: Verificar numeros-chave
+        run: |
+          python -c "import json; r=json.load(open('saida/resultados_econometricos.json')); assert abs(r['modelos']['falou_tema']['medias']['did']-0.071875)<1e-9; assert len(r['modelos'])==7; print('Validacao de 7 modelos aprovada')"
+      - name: Arquivar resultados e tabelas
+        uses: actions/upload-artifact@v4
+        with:
+          name: econometria-piloto-ampliada
+          path: saida/
+          retention-days: 30
+
+# O workflow reproduz apenas o piloto de 2024; não estima políticas públicas.
