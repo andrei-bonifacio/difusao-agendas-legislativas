@@ -135,6 +135,8 @@ def main():
         except Exception as exc:
             print("ALMG_PROPOSICOES_ERRO", ano, type(exc).__name__, str(exc), flush=True)
     print("ALMG_PROPOSICOES_TOTAL", total)
+    if total == 0:
+        raise RuntimeError("A API ALMG /arquivo/proposicoes/download retornou HTTP 204 sem conteúdo em todos os anos; fonte marcada INDISPONÍVEL, não como total zero.")
 
 
 if __name__ == "__main__":
