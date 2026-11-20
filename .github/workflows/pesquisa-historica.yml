@@ -78,12 +78,12 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -e .
-      - name: Baixar proposições estaduais, ementas e situação final documentada
+      - name: Auditar disponibilidade da exportação de proposições, sem imputar zeros
         run: python scripts/importar_proposicoes_almg.py --inicio 2019 --fim 2025
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: historico-almg-proposicoes
+          name: auditoria-exportacao-almg-proposicoes
           path: data/multinivel/
           retention-days: 30
           if-no-files-found: warn
