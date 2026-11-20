@@ -1,0 +1,4 @@
+# Dados brutos ou temporários gerados no piloto
+raw/
+cache/
+*.tmp
