@@ -128,7 +128,8 @@ def main() -> None:
     }
     salvar_csv(args.saida / "painel_deputado_semana.csv", painel,
                ["id_deputado", "nome", "uf", "tratado", "semana", "pos",
-                "discursos", "discursos_tema", "discursos_placebo", "falou_tema", "falou_placebo"])
+                "discursos", "discursos_com_texto", "discursos_tema",
+                "discursos_placebo", "falou_tema", "falou_placebo"])
     salvar_csv(args.saida / "parlamentares.csv", pessoas, ["id", "nome", "siglaUf", "url"])
     exemplos = []
     for d in discursos:

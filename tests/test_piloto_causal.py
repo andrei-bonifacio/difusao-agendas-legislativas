@@ -5,6 +5,11 @@ from legis.piloto_causal import (
 )
 
 
+def _pessoas() -> list[dict]:
+    return [{"id": str(i), "nome": str(i), "siglaUf": uf}
+            for i, uf in enumerate(UFS, 1)]
+
+
 class TestPilotoCausal(unittest.TestCase):
     def test_dicionario_sem_toponimos(self):
         self.assertTrue(classificar("Foi aprovado um auxílio emergencial"))
@@ -41,6 +46,36 @@ class TestPilotoCausal(unittest.TestCase):
         ]
         painel = painel_balanceado(pessoas, discursos)
         self.assertEqual(sum(r["discursos"] for r in painel), 1)
+
+    def test_discurso_sem_texto_conta_como_fala(self):
+        discursos = [{"id_registro": "sem-texto", "id_orador": "1",
+                      "data_hora": "2024-03-04T10:00:00", "texto": None}]
+        painel = painel_balanceado(_pessoas(), discursos)
+        linha = next(r for r in painel
+                     if r["id_deputado"] == "1" and r["semana"] == "2024-03-04")
+        self.assertEqual(linha["discursos"], 1)
+        self.assertEqual(linha["discursos_com_texto"], 0)
+        self.assertEqual(linha["falou_tema"], 0)
+        saida = analisar_piloto(painel)
+        self.assertEqual(saida["amostra"]["n_discursos"], 1)
+        self.assertEqual(saida["amostra"]["n_discursos_com_texto"], 0)
+        self.assertAlmostEqual(
+            saida["amostra"]["frac_sem_fala"],
+            (len(painel) - 1) / len(painel),
+        )
+        self.assertLess(saida["amostra"]["frac_sem_fala"], 1.0)
+
+    def test_frac_sem_transcricao_quando_todos_sem_texto(self):
+        discursos = [
+            {"id_registro": "a", "id_orador": "1",
+             "data_hora": "2024-03-04T10:00:00", "texto": None},
+            {"id_registro": "b", "id_orador": "2",
+             "data_hora": "2024-03-05T09:00:00", "texto": ""},
+        ]
+        saida = analisar_piloto(painel_balanceado(_pessoas(), discursos))
+        self.assertEqual(saida["amostra"]["n_discursos"], 2)
+        self.assertEqual(saida["amostra"]["n_discursos_com_texto"], 0)
+        self.assertEqual(saida["amostra"]["frac_sem_transcricao"], 1.0)
 
 
 if __name__ == "__main__":
