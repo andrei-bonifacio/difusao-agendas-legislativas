@@ -28,6 +28,14 @@ class TestNormalizacao(unittest.TestCase):
         self.assertEqual(registro["texto"], integral)
         self.assertEqual(registro["qualidade_texto"], "integral_convertido_rtf")
 
+    def test_camara_texto_plano(self):
+        transcricao = "O SR. PARLAMENTAR - Discute-se a educação e a saúde."
+        texto, qualidade = decodificar_rtf_base64(transcricao)
+        self.assertEqual(texto, transcricao)
+        self.assertEqual(qualidade, "integral_texto_plano")
+        registro = normalizar_camara({"id_parlamentar": 1, "sumario": "Educação", "transcricao_bruta": transcricao})
+        self.assertEqual(registro["qualidade_texto"], "integral_texto_plano")
+
     def test_camara_resumo_nao_virar_discurso(self):
         registro = normalizar_camara({"id_parlamentar": 1, "sumario": "Vacinas"})
         self.assertIsNone(registro["texto"])
