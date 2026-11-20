@@ -1,0 +1,8 @@
+# Não versionar downloads ou corpus integral
+raw/
+processed/
+cache/
+*.parquet
+*.duckdb
+*.db
+*.jsonl
