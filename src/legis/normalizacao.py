@@ -84,8 +84,11 @@ def normalizar_camara(dado: dict) -> dict:
     bruta = dado.get("transcricao_bruta")
     texto, qualidade = decodificar_rtf_base64(bruta)
     resumo = dado.get("sumario")
+    bruto_original = dado.get("registro_original") or {}
+    uri_evento = dado.get("id_evento") or bruto_original.get("uriEvento")
+    codigo_evento = str(uri_evento).rstrip("/").rsplit("/", 1)[-1] if uri_evento else None
     externo = dado.get("idDiscurso") or dado.get("id")
-    identificadores = [externo, dado.get("id_parlamentar"), dado.get("id_evento"), dado.get("data_hora"), resumo]
+    identificadores = [externo, dado.get("id_parlamentar"), codigo_evento, dado.get("data_hora"), resumo]
     return {
         "id_registro": identificador("camara_deputados", identificadores),
         "fonte": "camara_deputados",
@@ -96,8 +99,8 @@ def normalizar_camara(dado: dict) -> dict:
         "resumo": resumo, "texto": texto,
         "qualidade_texto": qualidade if texto else (qualidade if qualidade.startswith("falha_conversao_") or qualidade == "formato_desconhecido" else ("resumo_apenas" if resumo else qualidade)),
         "url_fonte": dado.get("url_original"), "id_externo": str(externo) if externo else None,
-        "id_evento": str(dado.get("id_evento")) if dado.get("id_evento") else None,
-        "extra": {"endpoint": "deputados/{id}/discursos", "raw_disponivel": bool(bruta)},
+        "id_evento": codigo_evento,
+        "extra": {"endpoint": "deputados/{id}/discursos", "uri_evento": uri_evento, "raw_disponivel": bool(bruta)},
     }
 
 
