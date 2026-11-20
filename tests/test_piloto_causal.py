@@ -1,3 +1,5 @@
+import importlib.util
+from pathlib import Path
 import unittest
 
 from legis.piloto_causal import (
@@ -8,6 +10,24 @@ from legis.piloto_causal import (
 def _pessoas() -> list[dict]:
     return [{"id": str(i), "nome": str(i), "siglaUf": uf}
             for i, uf in enumerate(UFS, 1)]
+
+
+def _modulo_coleta():
+    caminho = Path(__file__).resolve().parents[1] / "scripts" / "executar_piloto_causal.py"
+    spec = importlib.util.spec_from_file_location("executar_piloto_causal_teste", caminho)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+class _ClienteFalso:
+    def __init__(self, paginas: dict[int, list]):
+        self.paginas = paginas
+        self.chamadas: list[int] = []
+
+    def json(self, caminho: str, params: dict) -> dict:
+        self.chamadas.append(params["pagina"])
+        return {"dados": self.paginas.get(params["pagina"], [])}
 
 
 class TestPilotoCausal(unittest.TestCase):
@@ -92,6 +112,31 @@ class TestPilotoCausal(unittest.TestCase):
         self.assertEqual(len(painel), len(UFS) * len(SEMANAS))
         with self.assertRaises(ValueError):
             analisar_piloto(painel)
+
+
+class TestColetaPiloto(unittest.TestCase):
+    deputado = {"id": "1", "nome": "Teste", "siglaUf": "RS"}
+
+    def test_pagina_extra_vazia_confirma_amostra_completa(self):
+        modulo = _modulo_coleta()
+        cliente = _ClienteFalso({1: [{}] * 100, 2: [{}] * 100})
+        registros = modulo.coletar_parlamentar(cliente, self.deputado, 2)
+        self.assertEqual(len(registros), 200)
+        self.assertEqual(cliente.chamadas, [1, 2, 3])
+
+    def test_pagina_extra_com_itens_aborta(self):
+        modulo = _modulo_coleta()
+        cliente = _ClienteFalso({1: [{}] * 100, 2: [{}] * 100, 3: [{}]})
+        with self.assertRaises(ValueError):
+            modulo.coletar_parlamentar(cliente, self.deputado, 2)
+        self.assertEqual(cliente.chamadas, [1, 2, 3])
+
+    def test_pagina_curta_retorna_sem_sondar(self):
+        modulo = _modulo_coleta()
+        cliente = _ClienteFalso({1: [{}] * 3})
+        registros = modulo.coletar_parlamentar(cliente, self.deputado, 5)
+        self.assertEqual(len(registros), 3)
+        self.assertEqual(cliente.chamadas, [1])
 
 
 if __name__ == "__main__":

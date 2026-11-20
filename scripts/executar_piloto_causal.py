@@ -57,7 +57,8 @@ def amostrar_deputados(cliente: ClienteHTTP, por_uf: int) -> list[dict]:
 def coletar_parlamentar(cliente: ClienteHTTP, deputado: dict, max_paginas: int) -> list[dict]:
     total = []
     caminho = f"/deputados/{deputado['id']}/discursos"
-    for pagina in range(1, max_paginas + 1):
+
+    def consultar(pagina: int) -> list:
         resp = cliente.json(BASE_CAMARA + caminho, {
             "dataInicio": INICIO.isoformat(), "dataFim": FIM.isoformat(),
             "pagina": pagina, "itens": 100, "ordem": "ASC",
@@ -65,6 +66,10 @@ def coletar_parlamentar(cliente: ClienteHTTP, deputado: dict, max_paginas: int) 
         itens = resp.get("dados")
         if not isinstance(itens, list):
             raise ValueError("API da Câmara retornou lista de discursos inválida")
+        return itens
+
+    for pagina in range(1, max_paginas + 1):
+        itens = consultar(pagina)
         for item in itens:
             orig = {
                 "id_parlamentar": deputado["id"],
@@ -81,7 +86,11 @@ def coletar_parlamentar(cliente: ClienteHTTP, deputado: dict, max_paginas: int) 
             total.append(convertido)
         if len(itens) < 100:
             return total
-    raise ValueError(f"Deputado {deputado['id']}: limite de {max_paginas} páginas atingido; não usar amostra truncada")
+    # A última página cheia não prova truncamento; só a existência de uma
+    # página seguinte com itens indica que a amostra foi cortada.
+    if consultar(max_paginas + 1):
+        raise ValueError(f"Deputado {deputado['id']}: limite de {max_paginas} páginas atingido; não usar amostra truncada")
+    return total
 
 
 def salvar_csv(caminho: Path, registros: list[dict], campos: list[str]) -> None:
