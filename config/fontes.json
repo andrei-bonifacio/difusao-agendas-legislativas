@@ -1,0 +1,19 @@
+{
+  "camara_deputados": {
+    "tipo": "api",
+    "url": "https://dadosabertos.camara.leg.br/api/v2",
+    "status": "piloto",
+    "conteudo": "discursos por deputado"
+  },
+  "senado": {
+    "tipo": "api",
+    "url": "https://www12.senado.leg.br/dados-abertos/legislativo/plenario/pronunciamentos-de-senadores",
+    "status": "pendente"
+  },
+  "assembleias": {
+    "status": "pendente_auditoria"
+  },
+  "camaras_municipais": {
+    "status": "pendente_auditoria"
+  }
+}
