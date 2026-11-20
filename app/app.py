@@ -5,6 +5,8 @@ import json
 import pandas as pd
 import streamlit as st
 
+from legis.datas import mes_local
+
 RAIZ = Path(__file__).resolve().parents[1]
 CORPUS = RAIZ / "data/processed/corpus.jsonl"
 st.set_page_config(page_title="Agendas legislativas", layout="wide")
@@ -21,8 +23,7 @@ if not registros:
     st.info("Corpus sem registros.")
     st.stop()
 df = pd.DataFrame(registros)
-df["data_hora"] = pd.to_datetime(df["data_hora"], errors="coerce", utc=True)
-df["mes"] = df["data_hora"].dt.tz_convert("America/Sao_Paulo").dt.tz_localize(None).dt.to_period("M").dt.to_timestamp()
+df["mes"] = pd.to_datetime(df["data_hora"].map(mes_local), errors="coerce")
 opcoes_casas = sorted(df["casa"].dropna().unique().tolist())
 opcoes_qualidade = sorted(df["qualidade_texto"].dropna().unique().tolist())
 

@@ -55,10 +55,12 @@ def semana_inicio(iso: str) -> date:
 def painel_balanceado(parlamentares: list[dict], discursos: list[dict]) -> list[dict]:
     """Uma observação por parlamentar-semana; ausência de fala = zero.
 
-    Exclusão da semana de transição evita contaminação do corte.
+    Registro sem transcrição continua sendo fala; apenas o texto disponível
+    alimenta o dicionário temático. Exclusão da semana de transição evita
+    contaminação do corte.
     """
     chaves = {str(p["id"]) for p in parlamentares}
-    contagens = defaultdict(lambda: [0, 0, 0])
+    contagens = defaultdict(lambda: [0, 0, 0, 0])
     id_vistos = set()
     for item in discursos:
         codigo = str(item.get("id_registro"))
@@ -69,22 +71,26 @@ def painel_balanceado(parlamentares: list[dict], discursos: list[dict]) -> list[
         if parlamentar not in chaves or not item.get("data_hora"):
             continue
         semana = semana_inicio(item["data_hora"])
-        if semana not in SEMANAS or not item.get("texto"):
+        if semana not in SEMANAS:
             continue
-        palavra = item["texto"]
         contagens[(parlamentar, semana)][0] += 1
-        contagens[(parlamentar, semana)][1] += int(classificar(palavra, TERMOS_PROTECAO))
-        contagens[(parlamentar, semana)][2] += int(classificar(palavra, TERMOS_PLACEBO))
+        palavra = item.get("texto")
+        if not palavra:
+            continue
+        contagens[(parlamentar, semana)][1] += 1
+        contagens[(parlamentar, semana)][2] += int(classificar(palavra, TERMOS_PROTECAO))
+        contagens[(parlamentar, semana)][3] += int(classificar(palavra, TERMOS_PLACEBO))
     saida = []
     for p in parlamentares:
         ident = str(p["id"])
         for semana in SEMANAS:
-            total, tematico, placebo = contagens[(ident, semana)]
+            total, com_texto, tematico, placebo = contagens[(ident, semana)]
             saida.append({
                 "id_deputado": ident, "nome": p.get("nome", ""), "uf": p["siglaUf"],
                 "tratado": int(p["siglaUf"] == UF_TRATADA),
                 "semana": semana.isoformat(), "pos": int(semana >= INICIO_POS),
                 "discursos": total,
+                "discursos_com_texto": com_texto,
                 "discursos_tema": tematico,
                 "discursos_placebo": placebo,
                 "falou_tema": int(tematico > 0),
@@ -120,8 +126,16 @@ def analisar_piloto(painel: list[dict]) -> dict:
                       for uf in UFS}
     if not membros_por_uf["RS"] or not all(membros_por_uf[uf] for uf in UFS_CONTROLE):
         raise ValueError("Pelo menos um estado não foi representado")
-    if n_membros * len(SEMANAS) != len(painel):
-        raise ValueError("Painel desequilibrado ou com observações duplicadas")
+    semanas_por_deputado = defaultdict(set)
+    for linha in painel:
+        semanas_por_deputado[linha["id_deputado"]].add(linha["semana"])
+    if sum(len(semanas) for semanas in semanas_por_deputado.values()) != len(painel):
+        raise ValueError("Painel com observações duplicadas para o mesmo deputado e semana")
+    semanas_esperadas = {s.isoformat() for s in SEMANAS}
+    if any(semanas != semanas_esperadas for semanas in semanas_por_deputado.values()):
+        raise ValueError("Painel desequilibrado: cada deputado deve ter todas as semanas do piloto")
+    total_discursos = sum(r["discursos"] for r in painel)
+    discursos_com_texto = sum(r["discursos_com_texto"] for r in painel)
     principal = _medias_diD(painel)
     robustez = {}
     for uf in UFS_CONTROLE:
@@ -165,9 +179,15 @@ def analisar_piloto(painel: list[dict]) -> dict:
         "amostra": {
             "n_parlamentares": n_membros, "membros_por_uf": membros_por_uf,
             "n_deputado_semanas": len(painel),
-            "n_discursos": sum(r["discursos"] for r in painel),
+            "n_discursos": total_discursos,
+            "n_discursos_com_texto": discursos_com_texto,
             "n_discursos_tema": sum(r["discursos_tema"] for r in painel),
             "frac_sem_fala": sum(r["discursos"] == 0 for r in painel) / len(painel),
+            # Sem registros não há transcrição a faltar; evita divisão por zero.
+            "frac_sem_transcricao": (
+                (total_discursos - discursos_com_texto) / total_discursos
+                if total_discursos else 0.0
+            ),
         },
         "principal": principal,
         "pre_tendencia_4x4": (t_recente - c_recente) - (t_antigo - c_antigo),
