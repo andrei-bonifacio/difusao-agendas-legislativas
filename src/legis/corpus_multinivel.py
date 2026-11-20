@@ -142,22 +142,21 @@ def cmsp_projetos(cliente: ClienteHTTP, ano: int) -> list[dict]:
     formato, falha explicitamente em vez de devolver uma base vazia.
     """
     url = f"{CMSP}/ProjetosPorAnoJSON?Ano={ano}"
-    raw = cliente.obter(url, accept="text/xml")
-    try:
-        raiz = ET.fromstring(raw)
-    except ET.ParseError as exc:
-        # Não declarar base vazia após receber erro HTML/JSON/portal bloqueado.
-        cabecalho = repr(raw[:100])
-        raise ValueError("CMSP: resposta não XML, início " + cabecalho) from exc
-    conteudo = (raiz.text or "").strip()
-    if not conteudo:
-        for item in raiz.iter():
-            if item.text and item.text.strip().startswith(("[", "{")):
-                conteudo = item.text.strip()
-                break
-    if not conteudo:
-        raise ValueError("CMSP: resposta XML sem JSON reconhecível")
-    data = json.loads(conteudo)
+    raw = cliente.obter(url, accept="application/json")
+    if raw.lstrip().startswith((b"[", b"{")):
+        data = json.loads(raw.decode("utf-8-sig"))
+    else:
+        try:
+            raiz = ET.fromstring(raw)
+        except ET.ParseError as exc:
+            raise ValueError("CMSP: resposta não JSON/XML " + repr(raw[:100])) from exc
+        conteudo = (raiz.text or "").strip()
+        if not conteudo:
+            conteudo = next((e.text.strip() for e in raiz.iter()
+                             if e.text and e.text.strip().startswith(("[", "{"))), "")
+        if not conteudo:
+            raise ValueError("CMSP: resposta XML sem JSON reconhecível")
+        data = json.loads(conteudo)
     if isinstance(data, dict):
         possiveis = [v for v in data.values() if isinstance(v, list)]
         if len(possiveis) == 1:
@@ -169,12 +168,12 @@ def cmsp_projetos(cliente: ClienteHTTP, ano: int) -> list[dict]:
         if not isinstance(item, dict):
             continue
         serial = json.dumps(item, sort_keys=True, ensure_ascii=False)
-        identificador = hashlib.sha256(serial.encode("utf-8")).hexdigest()[:24]
+        identificador = str(item.get("chave") or hashlib.sha256(serial.encode("utf-8")).hexdigest()[:24])
         resultado.append({
             "id_registro": "cmsp:projeto:" + identificador,
             "casa": "cmsp", "esfera": "municipal", "municipio": "São Paulo",
             "uf": "SP", "ano": ano,
-            "tipo_registro": "proposicao",
+            "tipo_registro": "proposicao", "id_externo": item.get("chave"),
             "texto": None, "qualidade_texto": "metadados_projeto",
             "resumo": next((str(v) for k, v in item.items()
                             if k.lower() in ("ementa", "resumo", "descricao") and v), None),
@@ -186,12 +185,15 @@ def cmsp_projetos(cliente: ClienteHTTP, ano: int) -> list[dict]:
 def cmsp_encerrados(cliente: ClienteHTTP, ano: int) -> list[dict]:
     url = f"{CMSP}/ProjetosEncerradosJSON?ano={ano}"
     raw = cliente.obter(url, accept="text/xml")
-    raiz = ET.fromstring(raw)
-    json_texto = next((x.text.strip() for x in raiz.iter()
-                       if x.text and x.text.strip().startswith(("[", "{"))), None)
-    if not json_texto:
-        raise ValueError("CMSP: nenhum JSON reconhecido em projetos encerrados")
-    v = json.loads(json_texto)
+    if raw.lstrip().startswith((b"[", b"{")):
+        v = json.loads(raw.decode("utf-8-sig"))
+    else:
+        raiz = ET.fromstring(raw)
+        json_texto = next((x.text.strip() for x in raiz.iter()
+                           if x.text and x.text.strip().startswith(("[", "{"))), None)
+        if not json_texto:
+            raise ValueError("CMSP: nenhum JSON reconhecido em projetos encerrados")
+        v = json.loads(json_texto)
     if isinstance(v, dict):
         arrays = [x for x in v.values() if isinstance(x, list)]
         if len(arrays) == 1:
