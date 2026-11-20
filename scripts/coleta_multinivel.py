@@ -38,10 +38,12 @@ def main():
     pasta = args.saida / str(args.ano) / f"{args.mes:02d}"
     pasta.mkdir(parents=True, exist_ok=True)
     cliente = ClienteHTTP(intervalo=args.intervalo, tentativas=4)
+    arquivo_manifesto = pasta / "manifesto.json"
+    anterior = json.loads(arquivo_manifesto.read_text(encoding="utf-8")) if arquivo_manifesto.exists() else {}
     manifesto = {
         "periodo": [inicio.isoformat(), fim.isoformat()],
         "data_extracao": datetime.now(timezone.utc).isoformat(),
-        "fontes": {},
+        "fontes": dict(anterior.get("fontes", {})),
         "observacao": "Coleta por fonte; discurso integral e resumo não são intercambiáveis",
         "cobertura_camara": "amostra_de_deputados" if args.max_deputados else "toda_lista_57_ou_56",
         "texto_senado": bool(args.com_textos_senado),
@@ -83,7 +85,7 @@ def main():
             manifesto["fontes"][fonte] = {"status": "erro", "tipo": type(exc).__name__,
                                           "mensagem": str(exc)}
             print("FONTE_ERRO", fonte, type(exc).__name__, str(exc), flush=True)
-    with (pasta / "manifesto.json").open("w", encoding="utf-8") as f:
+    with arquivo_manifesto.open("w", encoding="utf-8") as f:
         json.dump(manifesto, f, ensure_ascii=False, indent=2)
     print("MANIFESTO", json.dumps(manifesto["fontes"], ensure_ascii=False), flush=True)
     if args.falhar_se_incompleto and any(v["status"] != "ok" for v in manifesto["fontes"].values()):
