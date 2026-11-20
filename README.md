@@ -1,75 +1,158 @@
-# Difusão de agendas legislativas
+# Difusão de agendas legislativas no Brasil
 
-Pesquisa sobre circulação de debates, argumentos e propostas de políticas públicas entre Câmara dos Deputados, Senado, assembleias e câmaras municipais brasileiras.
+Pesquisa aplicada de **processamento de linguagem natural (PLN), Ciência Política e Econometria** sobre como agendas e argumentos circulam entre instituições legislativas e se relacionam à **formulação, tramitação e aprovação de políticas públicas**. O período histórico-alvo é **2019–2025**.
 
-**Estado atual: infraestrutura e coletores-piloto federais. Não há resultados empíricos validados de PLN ou causalidade.**
+**Escopo temático:** saúde; educação; segurança pública; tributação; políticas sociais; pautas morais e de costumes. **Não** há indicadores econômicos como resultados do projeto.
 
-## Seis eixos
+> **Estado do projeto (20/11/2026): em desenvolvimento, com cobertura ainda parcial.** Existem coletores e análises exploratórias multinível na branch do [PR #6](https://github.com/andrei-bonifacio/difusao-agendas-legislativas/pull/6). O projeto **não concluiu** a coleta de todas as casas, não validou modelos supervisionados de sentimento/posicionamento e **não identificou causalmente** efeitos dos discursos sobre leis ou programas. Não confundir os resultados do piloto RS/2024 com os resultados da pesquisa multinível.
 
-Saúde; educação; segurança pública; tributação; políticas sociais; pautas morais e de costumes.
+## 1. Pergunta de pesquisa
 
-## Ambiente
+Como temas, posicionamentos e argumentos políticos se disseminam entre a **Câmara dos Deputados, o Senado, as assembleias legislativas e as câmaras municipais**, e em que medida essa circulação está associada a **proposições, decisões e normas de políticas públicas**?
 
-Python 3.11+. Para instalar a biblioteca e executar os testes:
+O desenho separa três níveis de evidência: (i) prevalência temática e mudanças discursivas; (ii) associação temporal entre casas e eventos legislativos; (iii) inferência causal, **somente** com um desenho de identificação defensável e dados adequados. Os modelos atuais pertencem sobretudo às duas primeiras categorias.
+
+## 2. Fontes e cobertura
+
+| Fonte | Conteúdo implementado | Período-alvo / observações |
+| --- | --- | --- |
+| Câmara dos Deputados | API oficial; discursos por parlamentar e dados de deputados | Coletor operacional em amostras; **corpus histórico integral da Câmara não consolidado** |
+| Senado Federal | API oficial e importação opcional de corpus derivado com SHA-256 | Corpus derivado disponível para 2019–jan./2023; não representa todo 2019–2025 |
+| Assembleia Legislativa de Minas Gerais (ALMG) | Pesquisa oficial de pronunciamentos | Coleta mensal de **resumos/metadados**, não transcrições integrais |
+| Proposições da ALMG | Tentativa de exportação CSV anual | Fonte retornou **sem conteúdo/HTTP 204** nas auditorias; não declarar número zero de projetos |
+| Câmara Municipal de São Paulo (SPLegis) | Projetos normativos e registros de encerramento | API anual 2019–2025; **encerramento não implica promulgação** |
+| Outras assembleias e câmaras municipais | Inventário / expansão pendente | Não afirmar cobertura nacional ou difusão territorial completa |
+
+Os dados das diferentes casas **não são homogêneos**: uma transcrição integral não equivale a um resumo de pronunciamento, e uma ementa não equivale ao texto de um debate. Os comparativos devem levar em conta a natureza do documento, a cobertura temporal, a existência de autores identificados e as competências legais de cada esfera.
+
+**Bloqueios de acesso documentados:** consulta ao catálogo ParlaIbero-BR no Harvard Dataverse retornou HTTP 403; tentativa de exportação anual de proposições da ALMG retornou HTTP 204/sem conteúdo. As rotinas de auditoria registram esses problemas sem imputar dados fictícios. Consulte [inventário de fontes](docs/fontes_e_cobertura.md) e [ADR 0001](docs/adr/0001-arquitetura-rastreabilidade-e-relato-integral.md).
+
+## 3. Como o projeto está organizado
+
+~~~text
+.
+├── .github/workflows/          # Testes, sondagens e execução histórica via Actions
+├── config/                     # Eixos e fontes, ainda a harmonizar com código analítico
+├── docs/
+│   ├── adr/                    # Decisões de arquitetura e metodologia
+│   ├── fontes_e_cobertura.md
+│   └── piloto_causal.md        # Estudo anterior, distinto da pesquisa principal
+├── src/legis/
+│   ├── coleta/                 # Clientes e conectores de APIs
+│   ├── corpus_multinivel.py    # Fontes e padronização por instituição
+│   ├── normalizacao.py
+│   └── analise_multinivel.py   # Grade de modelos associativos e classificação lexical
+├── scripts/
+│   ├── coleta_multinivel.py
+│   ├── coletar_serie_historica.py
+│   ├── importar_senado_2019_2023.py
+│   ├── importar_proposicoes_almg.py
+│   └── rodar_analises_multinivel.py
+├── tests/                      # Testes unitários (os existentes)
+├── piloto/                     # Prova de conceito RS/2024, NÃO é a pesquisa principal
+├── app/                        # Interfaces exploratórias anteriores (não são painel final)
+├── data/                       # Dados locais fora do versionamento Git
+└── pyproject.toml
+~~~
+
+## 4. Instalação e testes
+
+É necessário **Python 3.11 ou superior**, acesso à internet para coletas e acesso aos portais oficiais. No Windows, usar Anaconda Prompt, PowerShell ou terminal configurado com Python.
 
 ~~~bash
+git clone https://github.com/andrei-bonifacio/difusao-agendas-legislativas.git
+cd difusao-agendas-legislativas
+git switch feat/pesquisa-completa-multinivel-2019-2025
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ~~~
 
-## Coletar e padronizar (pilotos)
-
-Atenção: cada comando faz requisições reais às APIs públicas (é necessária conexão à internet). Limites explícitos evitam sobrecarga. A saída fica em data/processed/corpus.jsonl, fora do Git.
+Para análise dos arquivos coletados:
 
 ~~~bash
-# Câmara Federal: período e número de deputados/páginas limitados
-python scripts/coletar_corpus.py camara --inicio 2025-01-01 --fim 2025-01-31 --limite-deputados 5 --max-paginas 1
-
-# Senado: amostra pequena de um dia, com transcrição quando disponível
-python scripts/coletar_corpus.py senado --inicio 2025-03-12 --fim 2025-03-12 --limite 10 --texto-integral
-
-# Verificar duplicatas, faltantes e proporção de textos completos
-python scripts/coletar_corpus.py auditar
+python -m pip install pandas numpy statsmodels pyarrow
 ~~~
 
-Os registros são padronizados com origem institucional, autor (quando fornecido), data, texto, qualidade, URL e ID determinístico. Novas coletas são deduplicadas.
+Os scripts históricos podem transferir muitos dados e levar tempo; comece sempre por um recorte limitado e confira as restrições de cada fonte.
 
-O coletor da Câmara pode decodificar Base64/RTF para texto, mas não inventa transcrições onde houver somente resumo. O coletor do Senado usa o endpoint por período e, opcionalmente, o endpoint do texto integral.
+## 5. Exemplos de execução
 
-## Ingestão de outras casas
-
-Para integrar registros oficiais de assembleias e câmaras municipais, ainda sem API automatizada validada:
+### Uma sondagem de um mês (sem iniciar coleta integral)
 
 ~~~bash
-python scripts/coletar_corpus.py importar-csv --entrada dados_locais.csv --fonte cms_sp --casa camara_municipal_sp --esfera municipal
+python scripts/coleta_multinivel.py --ano 2025 --mes 3 --fontes senado almg camara --max-deputados 4
 ~~~
 
-CSV obrigatório: data_hora, url_fonte e texto ou resumo. Opcionalmente: nome_orador, id_orador, id_externo, uf, municipio, partido, tipo_registro, id_evento. Dados importados precisam ser auditados.
+Por padrão, a execução do Senado nessa rotina **não** solicita o texto integral, e o total de deputados é **amostral**. Os manifestos e os JSONL são escritos em `data/multinivel/2025/03/`.
 
-## Dashboard
+### Coletas históricas específicas
 
 ~~~bash
-python -m pip install -r requirements-app.txt
-streamlit run app/app.py
+# 2019–2025: resumos de pronunciamentos da ALMG
+python scripts/coletar_serie_historica.py --fonte almg --inicio 2019 --fim 2025
+
+# 2019–2025: projetos normativos da Câmara Municipal de São Paulo
+python scripts/coletar_serie_historica.py --fonte cmsp_projetos --inicio 2019 --fim 2025
+
+# 2019–2025: encerramentos municipais, a interpretar pelo motivo
+python scripts/coletar_serie_historica.py --fonte cmsp_encerrados --inicio 2019 --fim 2025
+
+# 2019–jan./2023: corpus derivado do Senado, conferindo SHA-256
+python scripts/importar_senado_2019_2023.py
+
+# Tentativa de exportação ALMG; erros/falta de resposta são registrados
+python scripts/importar_proposicoes_almg.py --inicio 2019 --fim 2025
 ~~~
 
-O dashboard só mostra o corpus local existente, com indicadores de qualidade e consultas às fontes. Os seis eixos ainda não dispõem de modelos supervisionados validados; existe somente uma taxonomia heurística preliminar em config/eixos.json.
+**Atenção:** coletas históricas diferentes não devem sobrescrever dados de uma mesma fonte sem reconciliação e verificação de integridade. O fluxo ainda precisa de aperfeiçoamentos para execução incremental robusta, consolidação e armazenamento durável.
 
-## GitHub Actions
+### Gerar a matriz analítica e o relatório integral
 
-- Testes: execução em pushes e pull requests.
-- Coleta piloto: execução automática num pull request que altere o pipeline, além de execução manual; coleta **somente amostras federais limitadas** e disponibiliza JSONL e auditoria como artefatos privados por 7 dias.
-- Coleta histórica total não está ativada até que os endpoints e a cobertura sejam auditados.
+Depois de coletar e validar os arquivos locais:
 
-## Fontes e método
+~~~bash
+python scripts/rodar_analises_multinivel.py --dados data/multinivel --saida resultados/multinivel
+~~~
 
-Confira docs/fontes_e_cobertura.md para instituições, limites legais/técnicos, dicionário de dados e recomendações de auditoria. A fonte deve ser verificável; contagens não devem ser comparadas entre casas com cobertura desigual.
+Arquivos produzidos:
 
-## Próximas etapas
+| Arquivo | Conteúdo |
+| --- | --- |
+| `cobertura_fontes.csv` | Cobertura e qualidade dos períodos/fonte encontrados nos manifestos |
+| `atencao_instituicoes_temas.csv` | Indicadores de atenção temática por casa e mês elegível |
+| `TODAS_AS_ESTIMATIVAS.csv` | **Todos os modelos previstos**, inclusive os não significativos ou não estimáveis |
+| `resumo.json` | Contagens de modelos estimados, não estimáveis e registros elegíveis |
+| `RELATORIO_TODOS_OS_RESULTADOS.md` | Interpretação textual por especificação |
 
-1. Confirmar os coletores com respostas reais dos portais, corrigindo eventuais diferenças de esquema.
-2. Auditar cobertura temporal e executar coleta histórica por lotes com armazenamento externo.
-3. Criar extração e segmentação automatizada das sessões das assembleias e câmaras municipais.
-4. Vincular pronunciamentos a proposições, tramitação, leis e regulamentações.
-5. Produzir anotações humanas e validar modelos de tema, sentimento e posicionamento.
-6. Construir indicadores comparáveis de difusão, redes, dinâmica temporal e políticas públicas.
+A grade implementada contempla **432 tentativas de estimação** (9 relações origem–destino × 6 eixos × 4 defasagens × 2 especificações). **432 não significa 432 estimativas válidas.** Cada linha indica seu `status` e, quando aplicável, coeficiente, erro-padrão, intervalo de confiança, p-valor, q-valor de Benjamini–Hochberg, observações e motivo da não estimação.
+
+**Compromisso editorial:** nenhum modelo é eliminado por resultado não significativo, sinal inesperado ou falha de identificação. “Não estimável” **não é** “estimado como zero”. A classificação lexical atual ainda requer validação humana; as regressões são **associativas, não prova de causalidade**.
+
+## 6. GitHub Actions, artefatos e reprodução
+
+Em **Actions**, o workflow [Pesquisa histórica 2019–2025](.github/workflows/pesquisa-historica.yml) executa jobs separados para as fontes configuradas e cria tabelas/modelos quando dados estão disponíveis. Há workflows de teste, auditoria de fontes e coletas-piloto. Algumas integrações podem permanecer **indisponíveis**; veja os manifestos e a conclusão do job correspondente.
+
+Os arquivos brutos, grandes corpus e artefatos de análise **não são versionados integralmente no Git**. Os artefatos de Actions têm **retenção temporária** (30 dias em parte dos workflows). Baixe-os ou arquive-os de forma persistente, preservando manifestos, versões do código, datas e links de origem. A escolha da infraestrutura definitiva de armazenamento ainda está pendente.
+
+## 7. Limitações metodológicas
+
+- A relação entre agenda discursiva e tramitação não deve ser confundida com efeito causal sobre aprovação ou execução de políticas.
+- A unidade de análise e a natureza textual variam por fonte; fontes sem transcrição integral não podem ser tratadas como se tivessem.
+- A taxonomia atual é heurística; sentimento, *stance detection*, similaridade semântica e redes de citações ainda exigem validação, e parte dessas etapas não foi implementada.
+- A cobertura estadual e municipal está incompleta, assim como a ligação individualizada entre discursos, proposições, votos e normas.
+- O relatório deve preservar **inclusive resultados sem significância**, intervalos que cruzam zero e diagnósticos desfavoráveis.
+
+O método e seus trade-offs estão registrados em [ADR 0001 — Arquitetura, rastreabilidade e relato integral](docs/adr/0001-arquitetura-rastreabilidade-e-relato-integral.md).
+
+## 8. Próximos passos
+
+1. Completar e auditar a cobertura histórica federal e expandir a estadual/municipal, sem mesclar fontes incompatíveis.
+2. Construir vínculos verificáveis entre pronunciamentos, proposições, votações, aprovações e normas.
+3. Harmonizar a taxonomia dos seis eixos e validar o PLN com amostra anotada.
+4. Reexecutar análises documentadas com tratamentos adequados à cobertura, robustez e identificação.
+5. Consolidar um **relatório econométrico integral**, inclusive com estimativas não significativas ou impossíveis de estimar.
+6. **Somente depois** definir visualizações e dashboard da pesquisa completa.
+
+---
+
+**Escopo e honestidade científica:** este repositório é um trabalho em evolução. O conteúdo histórico disponível permite análises parciais de associação; não há ainda evidência causal consolidada de que a difusão de discursos entre os três níveis do Legislativo tenha produzido mudanças em políticas públicas.
