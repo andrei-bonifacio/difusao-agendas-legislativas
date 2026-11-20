@@ -50,6 +50,9 @@ ESTUDOS = [
     ("senado", "camara_deputados", "atencao_discursiva"),
     ("camara_deputados", "almg", "atencao_em_resumos_almg"),
     ("senado", "almg", "atencao_em_resumos_almg"),
+    ("camara_deputados", "almg_proposicoes", "projetos_apresentados_almg"),
+    ("senado", "almg_proposicoes", "projetos_apresentados_almg"),
+    ("almg", "almg_proposicoes", "resumos_e_projetos_mesma_casa"),
     ("camara_deputados", "cmsp", "apresentacao_de_projetos"),
     ("senado", "cmsp", "apresentacao_de_projetos"),
 ]
@@ -115,7 +118,13 @@ def preparar_registros(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                     tipo = "proposicao"
                     texto = item.get("resumo") or ""
                     qualidade = "ementa_projeto" if texto else "sem_ementa"
-                    casa = "cmsp"
+                    casa = "cmsp_proposicoes"
+                elif fonte == "almg_proposicoes":
+                    data = item.get("data_hora")
+                    tipo = "proposicao"
+                    texto = item.get("resumo") or ""
+                    qualidade = "ementa_almg"
+                    casa = "almg_proposicoes"
                 else:
                     data = item.get("data_hora")
                     tipo = "pronunciamento"
@@ -150,6 +159,7 @@ def construir_series(registros: pd.DataFrame, cobertura: pd.DataFrame) -> pd.Dat
         (cobertura.status == "ok") &
         (
             (cobertura.fonte == "almg") |
+            (cobertura.fonte == "almg_proposicoes") |
             ((cobertura.fonte == "senado") & (cobertura.texto_senado == True)) |
             ((cobertura.fonte == "camara") & (cobertura.cobertura_camara == "toda_lista_57_ou_56")) |
             (cobertura.fonte == "cmsp_projetos")
@@ -157,13 +167,13 @@ def construir_series(registros: pd.DataFrame, cobertura: pd.DataFrame) -> pd.Dat
     ].copy()
     grade = []
     for _, r in validas.iterrows():
-        casa = {"camara":"camara_deputados","cmsp_projetos":"cmsp"}.get(r.fonte, r.fonte)
+        casa = {"camara":"camara_deputados","cmsp_projetos":"cmsp_proposicoes"}.get(r.fonte, r.fonte)
         for eixo in EIXOS:
             tmp = registros[(registros.casa == casa) & (registros.mes == r.mes)] if not registros.empty else pd.DataFrame()
             if r.fonte == "cmsp_projetos" and (tmp.empty or tmp.tipo.ne("proposicao").all()):
                 # A API anual sem data explícita não gera série mensal.
                 continue
-            tipo = "proposicao" if casa == "cmsp" else "pronunciamento"
+            tipo = "proposicao" if casa in ("cmsp_proposicoes", "almg_proposicoes") else "pronunciamento"
             tmp = tmp[tmp.tipo == tipo] if not tmp.empty else tmp
             denominador = len(tmp)
             if denominador == 0:
