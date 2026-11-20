@@ -41,20 +41,43 @@ def limpar_espacos(texto: str | None) -> str:
 
 
 def decodificar_rtf_base64(conteudo: str | None) -> tuple[str | None, str]:
-    """Decodifica os discursos da Câmara: Base64 -> RTF Windows-1252 -> texto."""
+    """Transcrição da Câmara: texto plano ou RTF (direto ou em Base64).
+
+    A documentação descreve RTF/Base64, mas respostas da API podem vir
+    como texto já decodificado. O formato é identificado pelo conteúdo.
+    """
     if not conteudo:
         return None, "sem_texto"
+    original = str(conteudo).strip()
+    if not original:
+        return None, "sem_texto"
+
+    def converter_rtf(rtf: str) -> tuple[str | None, str]:
+        try:
+            from striprtf.striprtf import rtf_to_text
+            texto = limpar_espacos(rtf_to_text(rtf))
+            return (texto or None), ("integral_convertido_rtf" if texto else "texto_vazio")
+        except Exception as exc:
+            return None, "falha_conversao_" + type(exc).__name__
+
+    if original.lstrip().startswith(r"{\rtf"):
+        return converter_rtf(original)
+
+    # Um texto contendo espaços, pontuação não Base64 ou acentos é uma
+    # transcrição já legível, não uma carga RTF em Base64.
+    if any(ord(c) > 127 for c in original) or not re.fullmatch(r"[A-Za-z0-9+/\s=]+", original):
+        return limpar_espacos(original), "integral_texto_plano"
+
     try:
-        bruto = base64.b64decode(conteudo, validate=True)
+        bruto = base64.b64decode(original, validate=False)
         rtf = bruto.decode("cp1252")
-        if not rtf.lstrip().startswith(r"{\rtf"):
-            return None, "formato_desconhecido"
-        from striprtf.striprtf import rtf_to_text
-        texto = limpar_espacos(rtf_to_text(rtf))
-        return (texto if texto else None), ("integral_convertido_rtf" if texto else "texto_vazio")
-    except (ValueError, UnicodeError, ImportError, Exception) as exc:
-        # Não transformar texto inválido em discurso.
+        if rtf.lstrip().startswith(r"{\rtf"):
+            return converter_rtf(rtf)
+        # Não inferir a codificação de conteúdos binários desconhecidos.
+        return None, "formato_desconhecido"
+    except (ValueError, UnicodeError) as exc:
         return None, "falha_conversao_" + type(exc).__name__
+
 
 
 def normalizar_camara(dado: dict) -> dict:
