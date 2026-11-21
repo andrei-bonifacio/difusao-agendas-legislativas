@@ -134,7 +134,7 @@ jobs:
           pattern: historico-*
           merge-multiple: true
           path: data/multinivel
-      - name: Rodar matriz de 432 especificações sem filtrar p-valores
+      - name: Rodar a grade de 630 especificações sem filtrar p-valores
         run: python scripts/rodar_analises_multinivel.py --dados data/multinivel --saida resultados/multinivel
       - name: Arquivar relatório integral e tabelas
         uses: actions/upload-artifact@v4
@@ -142,7 +142,7 @@ jobs:
         with:
           name: resultados-integrais-2019-2025
           path: resultados/multinivel/
-          retention-days: 30
+          retention-days: 90
           if-no-files-found: warn
 
   arquivo-resistente:
