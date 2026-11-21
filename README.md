@@ -187,8 +187,9 @@ se a contagem por bloco divergir de 576/36/18.
 A série mensal da CMSP usa a data de apresentação de cada projeto, não a pasta
 do manifesto anual. As datas do corpus passam por `legis.datas`, que distingue
 `dd/mm/aaaa` de ISO antes de converter. Projeto sem encerramento entra no Cox
-censurado em 2025-12-31. Ajuste sem convergência e desenho com colinearidade
-ficam como não estimáveis, com o motivo escrito.
+censurado em 2025-12-31 e, no logit, conta como não promulgado até essa data.
+Ajuste sem convergência e desenho com colinearidade ficam como não estimáveis,
+com o motivo escrito.
 
 **Compromisso editorial:** nenhum modelo é eliminado por resultado não significativo, sinal inesperado ou falha de identificação. “Não estimável” **não é** “estimado como zero”. A classificação lexical atual ainda requer validação humana; as regressões são **associativas, não prova de causalidade**.
 

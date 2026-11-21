@@ -175,9 +175,11 @@ def _cabecalho_relatorio(selecionados: list[str]) -> list[str]:
         f"- Temporal: 12 pares x 6 eixos x 4 defasagens x 2 modelos = {tamanhos['temporal']}.",
         f"- Logit: 6 eixos x 3 amostras x 2 controles de tipo = {tamanhos['logit']}.",
         f"- Cox: 6 eixos x 3 amostras = {tamanhos['cox']}.",
-        f"- Total: {tamanhos['total']} especificações. "
-        "A nota entregue relata 192 modelos temporais estimáveis e 384 não estimáveis; "
-        "192 + 384 = 576.",
+        f"- Total: {tamanhos['total']} especificações.",
+        "",
+        "Os totais desta execução, por bloco e por status, estão em `resumo.json`. "
+        "A nota histórica entregue relata 192 modelos temporais estimáveis em 576; "
+        "esta execução calcula os próprios totais e não repete aquele número.",
         "",
         f"**Blocos executados nesta chamada:** {', '.join(selecionados)}.",
         "",
@@ -190,7 +192,8 @@ def _cabecalho_relatorio(selecionados: list[str]) -> list[str]:
         "sentimento nem posicionamento. Resumos da ALMG não equivalem a transcrições. "
         "Os modelos são associativos: defasagens temporais não bastam para uma afirmação "
         "causal. A cadeia ALMG-CMSP não é uma transmissão estado-município do mesmo "
-        "território.",
+        "território. No logit, projeto sem encerramento conta como não promulgado até "
+        "2025-12-31; no Cox, o mesmo projeto é censurado nessa data.",
         "",
         "## Resultados e interpretações por especificação (sem exclusões)",
         "",
@@ -245,14 +248,20 @@ def main() -> int:
                  "cox": tamanhos["cox"]}
     for bloco in selecionados:
         obtido = int(grade.bloco.eq(bloco).sum())
-        assert obtido == esperados[bloco], (
-            f"Bloco {bloco}: {obtido} linhas, esperado {esperados[bloco]}")
-    if selecionados == list(BLOCOS):
-        assert len(grade) == tamanhos["total"], (
+        if obtido != esperados[bloco]:
+            raise RuntimeError(
+                f"Bloco {bloco}: {obtido} linhas, esperado {esperados[bloco]}")
+    completo = selecionados == list(BLOCOS)
+    if completo and len(grade) != tamanhos["total"]:
+        raise RuntimeError(
             f"Grade: {len(grade)} linhas, esperado {tamanhos['total']}")
 
-    grade.to_csv(args.saida / "TODAS_AS_630_ESPECIFICACOES.csv", index=False,
-                 lineterminator="\n")
+    if completo:
+        arquivo_grade = args.saida / "TODAS_AS_630_ESPECIFICACOES.csv"
+    else:
+        arquivo_grade = args.saida / (
+            "ESPECIFICACOES_PARCIAL_" + "_".join(selecionados) + ".csv")
+    grade.to_csv(arquivo_grade, index=False, lineterminator="\n")
 
     por_bloco = {}
     for bloco in selecionados:
@@ -272,7 +281,8 @@ def main() -> int:
             "estimado": int(grade.status.eq("estimado").sum()),
             "nao_estimavel": int(grade.status.ne("estimado").sum()),
         },
-        "n_modelos_pre_especificados": int(len(grade)),
+        "n_modelos_pre_especificados": int(tamanhos["total"]),
+        "n_especificacoes_executadas": int(len(grade)),
         "n_estimados": int(grade.status.eq("estimado").sum()),
         "n_nao_estimaveis": int(grade.status.ne("estimado").sum()),
         "n_linhas_corpus_elegivel": int(len(regs)),

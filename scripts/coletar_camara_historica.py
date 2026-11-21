@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from legis.coleta.rede import ClienteHTTP
-from legis.corpus_multinivel import coletar_mes_camara
+from legis.corpus_multinivel import coletar_mes_camara, resumo_mes_camara
 
 COLUNAS = (
     "ano", "mes", "esperados", "com_discursos", "sem_discursos", "erros",
@@ -42,40 +42,21 @@ def listar_meses(inicio: tuple[int, int], fim: tuple[int, int]) -> list[tuple[in
     return meses
 
 
-def _ler_json(caminho: Path):
-    if not caminho.exists():
-        return None
-    try:
-        return json.loads(caminho.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-
-
 def linha_mes(saida: Path, ano: int, mes: int, falhou: bool) -> dict:
     """Monta a linha da tabela a partir dos arquivos do mês, não da memória."""
-    pasta = Path(saida) / str(ano) / f"{mes:02d}"
-    auditoria = _ler_json(pasta / "camara_auditoria.json")
-    manifesto = _ler_json(pasta / "manifesto.json") or {}
-    fonte = manifesto.get("fontes", {}).get("camara", {})
-    if isinstance(auditoria, list):
-        esperados = len(auditoria)
-        com_discursos = sum(r.get("status") == "ok_com_discursos" for r in auditoria)
-        sem_discursos = sum(r.get("status") == "ok_sem_discursos" for r in auditoria)
-        erros = sum(r.get("status") == "erro" for r in auditoria)
-    else:
-        esperados = com_discursos = sem_discursos = erros = ""
-    return {
-        "ano": ano,
-        "mes": mes,
-        "esperados": esperados,
-        "com_discursos": com_discursos,
-        "sem_discursos": sem_discursos,
-        "erros": erros,
-        "discursos": fonte.get("registros", ""),
-        "textos_integrais": fonte.get("com_texto_integral", ""),
-        "completo": manifesto.get("cobertura_camara") == "completa",
-        "status": fonte.get("status") or ("erro" if falhou else ""),
-    }
+    resumo = resumo_mes_camara(Path(saida) / str(ano) / f"{mes:02d}")
+    if resumo is None:
+        resumo = {
+            "esperados": "", "com_discursos": "", "sem_discursos": "", "erros": "",
+            "discursos": "", "textos_integrais": "", "completo": False,
+            "status": "erro" if falhou else "",
+        }
+    elif falhou:
+        resumo["status"] = "erro"
+    linha = {"ano": ano, "mes": mes}
+    linha.update({coluna: resumo[coluna] for coluna in COLUNAS
+                  if coluna not in ("ano", "mes")})
+    return linha
 
 
 def escrever_tabela(saida: Path, periodos: list[tuple[int, int]],

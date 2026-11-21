@@ -29,6 +29,20 @@ def mes_limites(ano: int, mes: int) -> tuple[date, date]:
     return inicio, proximo - timedelta(days=1)
 
 
+def legislatura_do_mes(ano: int, mes: int) -> int:
+    """Legislatura em exercício no mês, pelas posses de fevereiro.
+
+    A 55ª termina em 2019-01, a 56ª vai de 2019-02 a 2023-01 e a 57ª começa em
+    2023-02. Usar só o ano deixaria janeiro de 2019 e de 2023 com a lista
+    errada e marcaria o mês como completo sem consultar a legislatura certa.
+    """
+    if (ano, mes) < (2019, 2):
+        return 55
+    if (ano, mes) < (2023, 2):
+        return 56
+    return 57
+
+
 def nome_xml(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].lower()
 
@@ -131,6 +145,49 @@ def _ler_manifesto(caminho: Path) -> dict:
     return json.loads(caminho.read_text(encoding="utf-8"))
 
 
+def _ler_json(caminho: Path):
+    if not caminho.exists():
+        return None
+    try:
+        return json.loads(caminho.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def resumo_mes_camara(pasta: Path) -> dict | None:
+    """Contagens do mês lidas do disco, ou None quando faltam arquivos.
+
+    A tabela de cobertura e a retomada usam a mesma fonte. Um JSONL apagado não
+    pode continuar aparecendo como mês completo só porque o manifesto diz isso.
+    """
+    pasta = Path(pasta)
+    arquivo_registros = pasta / "camara.jsonl"
+    arquivo_auditoria = pasta / "camara_auditoria.json"
+    arquivo_manifesto = pasta / "manifesto.json"
+    if not all(p.exists() for p in (arquivo_registros, arquivo_auditoria, arquivo_manifesto)):
+        return None
+    auditoria = _ler_json(arquivo_auditoria)
+    manifesto = _ler_json(arquivo_manifesto)
+    if not isinstance(auditoria, list) or not isinstance(manifesto, dict):
+        return None
+    registros = ler_jsonl(arquivo_registros)
+    erros = sum(r.get("status") == STATUS_ERRO for r in auditoria)
+    auditados = sum(int(r.get("discursos") or 0) for r in auditoria)
+    completo = (bool(auditoria) and erros == 0
+                and manifesto.get("cobertura_camara") == "completa"
+                and len(registros) >= auditados)
+    return {
+        "esperados": len(auditoria),
+        "com_discursos": sum(r.get("status") == "ok_com_discursos" for r in auditoria),
+        "sem_discursos": sum(r.get("status") == STATUS_SEM_DISCURSOS for r in auditoria),
+        "erros": erros,
+        "discursos": len(registros),
+        "textos_integrais": sum(r.get("texto") is not None for r in registros),
+        "completo": completo,
+        "status": "ok" if auditoria and erros == 0 else "parcial",
+    }
+
+
 def _entrada_camara(pasta: Path, saida: Path, auditoria: list[dict]) -> dict:
     """Resumo do manifesto e da auditoria lidos do disco, sem estado em memória."""
     relativo = pasta.relative_to(saida).as_posix()
@@ -152,27 +209,11 @@ def _entrada_camara(pasta: Path, saida: Path, auditoria: list[dict]) -> dict:
 
 def _mes_completo(pasta: Path) -> list[dict] | None:
     """Devolve a auditoria de um mês completo, ou None quando precisa refazer."""
-    arquivo_registros = pasta / "camara.jsonl"
-    arquivo_auditoria = pasta / "camara_auditoria.json"
-    arquivo_manifesto = pasta / "manifesto.json"
-    if not all(p.exists() for p in (arquivo_registros, arquivo_auditoria, arquivo_manifesto)):
+    resumo = resumo_mes_camara(pasta)
+    if resumo is None or not resumo["completo"]:
         return None
-    try:
-        auditoria = json.loads(arquivo_auditoria.read_text(encoding="utf-8"))
-        manifesto = json.loads(arquivo_manifesto.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(auditoria, list) or not auditoria:
-        return None
-    # A amostra por limite de deputados nunca conta como mês completo.
-    if manifesto.get("cobertura_camara") != "completa":
-        return None
-    if any(r.get("status") == STATUS_ERRO for r in auditoria):
-        return None
-    discursos_auditados = sum(int(r.get("discursos") or 0) for r in auditoria)
-    if len(ler_jsonl(arquivo_registros)) < discursos_auditados:
-        return None
-    return auditoria
+    auditoria = _ler_json(pasta / "camara_auditoria.json")
+    return auditoria if isinstance(auditoria, list) else None
 
 
 def coletar_mes_camara(
@@ -201,8 +242,12 @@ def coletar_mes_camara(
                 "fonte": _entrada_camara(pasta, saida, auditoria),
             }
 
-    legislatura = 56 if ano <= 2022 else 57
+    legislatura = legislatura_do_mes(ano, mes)
     deputados = camara_deputados(cliente, legislatura)
+    if not deputados:
+        # Lista vazia é resposta degenerada, não um mês sem falas.
+        raise ValueError("Câmara: lista de deputados vazia para a legislatura "
+                         f"{legislatura}")
     registros, auditoria = coletar_deputados(
         deputados, inicio, fim,
         requisitar=lambda caminho, parametros: cliente.json(CAMARA + caminho, parametros),
@@ -217,7 +262,7 @@ def coletar_mes_camara(
     erros = sum(r.get("status") == STATUS_ERRO for r in auditoria)
     if limite_deputados > 0:
         cobertura = "amostra"
-    elif erros:
+    elif erros or not auditoria:
         cobertura = "parcial"
     else:
         cobertura = "completa"

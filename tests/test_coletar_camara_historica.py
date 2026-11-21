@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from legis.corpus_multinivel import coletar_mes_camara
+from legis.corpus_multinivel import coletar_mes_camara, resumo_mes_camara
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "coletar_camara_historica.py"
@@ -47,6 +47,35 @@ class TabelaCoberturaTest(unittest.TestCase):
             self.assertEqual([linha["mes"] for linha in linhas], ["1", "2"])
             self.assertTrue(all(linha["completo"] == "True" for linha in linhas))
             self.assertTrue(all(linha["esperados"] == "1" for linha in linhas))
+
+    def test_jsonl_apagado_nao_continua_completo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            saida = Path(tmp)
+            coletar_mes_camara(ClienteFalso(), 2025, 1, saida)
+            (saida / "2025" / "01" / "camara.jsonl").unlink()
+
+            resultado = subprocess.run(
+                [sys.executable, str(SCRIPT), "--inicio", "2025-01",
+                 "--fim", "2025-01", "--tabela-somente", "--saida", str(saida)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(resultado.returncode, 0, resultado.stderr)
+            with (saida / "cobertura_camara.csv").open(encoding="utf-8") as arquivo:
+                linha = next(csv.DictReader(arquivo))
+            self.assertEqual(linha["completo"], "False")
+            self.assertEqual(linha["discursos"], "")
+
+    def test_contagem_vem_do_jsonl_e_nao_do_manifesto(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            saida = Path(tmp)
+            coletar_mes_camara(ClienteFalso(), 2025, 1, saida)
+            pasta = saida / "2025" / "01"
+            with (pasta / "camara.jsonl").open("a", encoding="utf-8") as arquivo:
+                arquivo.write('{"id_registro": "extra", "texto": "Fala extra"}\n')
+
+            resumo = resumo_mes_camara(pasta)
+            self.assertEqual(resumo["discursos"], 2)
+            self.assertEqual(resumo["textos_integrais"], 2)
 
     def test_mes_ausente_ficheiros_nao_inventa_contagem(self):
         with tempfile.TemporaryDirectory() as tmp:

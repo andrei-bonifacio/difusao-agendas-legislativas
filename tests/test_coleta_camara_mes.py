@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from legis.corpus_multinivel import coletar_mes_camara
+from legis.corpus_multinivel import coletar_mes_camara, legislatura_do_mes
 
 DEPUTADOS = [
     {"id": 1, "nome": "Ana", "siglaUf": "SP", "siglaPartido": "PT"},
@@ -44,6 +44,34 @@ class TestColetaMesCamara(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.saida = Path(self.tmp.name)
         self.pasta = self.saida / "2025" / "03"
+
+    def test_legislatura_muda_na_posse_de_fevereiro(self):
+        self.assertEqual(legislatura_do_mes(2019, 1), 55)
+        self.assertEqual(legislatura_do_mes(2019, 2), 56)
+        self.assertEqual(legislatura_do_mes(2022, 12), 56)
+        self.assertEqual(legislatura_do_mes(2023, 1), 56)
+        self.assertEqual(legislatura_do_mes(2023, 2), 57)
+        self.assertEqual(legislatura_do_mes(2025, 12), 57)
+
+    def test_janeiro_de_2019_consulta_a_55_legislatura(self):
+        cliente = ClienteFalso()
+        coletar_mes_camara(cliente, 2019, 1, self.saida)
+
+        legislaturas = {parametros.get("idLegislatura")
+                        for url, parametros in cliente.chamadas
+                        if url.endswith("/deputados")}
+        self.assertEqual(legislaturas, {55})
+
+    def test_lista_de_deputados_vazia_falha_em_vez_de_marcar_completa(self):
+        class ClienteVazio(ClienteFalso):
+            def json(self, url, parametros=None):
+                if url.endswith("/deputados"):
+                    return {"dados": []}
+                return super().json(url, parametros)
+
+        with self.assertRaises(ValueError):
+            coletar_mes_camara(ClienteVazio(), 2025, 3, self.saida)
+        self.assertFalse((self.pasta / "manifesto.json").exists())
 
     def ler_json(self, nome: str):
         return json.loads((self.pasta / nome).read_text(encoding="utf-8"))

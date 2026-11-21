@@ -220,8 +220,12 @@ def estimar(serie: pd.DataFrame, origem: str, destino: str,
     # Deslocamento sobre meses do calendário, não sobre linhas observadas.
     quadro["x"] = a.reindex(calendario).shift(lag)
     quadro = quadro.dropna().copy()
-    if len(quadro) < 24:
-        return _resultado_vazio(f"Somente {len(quadro)} meses alinhados; mínimo de 24")
+    # Mínimo de 24 meses na regressão. A primeira diferença consome um mês,
+    # então exige 25 alinhados para chegar a 24 observações.
+    minimo = 25 if modelo == "primeira_diferenca_hac" else 24
+    if len(quadro) < minimo:
+        return _resultado_vazio(
+            f"Somente {len(quadro)} meses alinhados; mínimo de {minimo}")
     quadro["t"] = np.arange(len(quadro))
     quadro["mes_calendario"] = pd.PeriodIndex(quadro.index, freq="M").month
     try:

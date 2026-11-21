@@ -4,7 +4,7 @@ Inventário documental: 20/11/2026. **Fonte documentada não significa extraçã
 
 | Instituição | Fonte oficial | Integração atual | Limitação |
 | --- | --- | --- | --- |
-| Câmara dos Deputados | https://dadosabertos.camara.leg.br/swagger/api.html | Coleta piloto por parlamentar, datas e páginas; conversão de RTF/Base64 | Ainda precisa de auditoria de cobertura histórica e associação de filiação na data |
+| Câmara dos Deputados | https://dadosabertos.camara.leg.br/swagger/api.html | Coleta auditável por deputado, por mês, e runner histórico 2019–2025; conversão de RTF/Base64 | Cobertura declarada por mês (`completa`/`parcial`/`amostra`); o corpus integral depende de executar o runner |
 | Senado Federal | https://legis.senado.leg.br/dadosabertos/api-docs/swagger-ui/index.html | Coleta por intervalo de datas e texto integral opcional | Validar estrutura da resposta real antes de execução em massa |
 | Assembleia Legislativa de MG | https://dadosabertos.almg.gov.br/documentacao/index | Inventariada; integração de CSV previamente preparado | API exige ao menos 1 segundo entre requisições, duas simultâneas no máximo |
 | Assembleia Legislativa de SP | https://transparencia.al.sp.gov.br/atividade-parlamentar/atuacao-parlamentar/sessoes-plenarias | Inventariada; integração de CSV previamente preparado | Sem extrator automático validado |

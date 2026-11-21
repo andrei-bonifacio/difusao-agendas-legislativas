@@ -21,8 +21,9 @@ discursos, textos integrais e o erro tipado quando houver. Uma falha não aborta
 os demais. Truncamento em `max_paginas` é erro explícito, não sucesso parcial.
 
 O mês grava `camara_auditoria.json` e declara `cobertura_camara` como
-`completa`, `parcial` ou `amostra`. Manifestos antigos com
-`toda_lista_57_ou_56` continuam aceitos como cobertura completa.
+`completa`, `parcial` ou `amostra`. A série analítica aceita manifestos antigos
+com `toda_lista_57_ou_56` como cobertura completa; a retomada de um mês exige o
+valor novo, porque só ele distingue lista completa de amostra.
 
 Consequência: `ok_sem_discursos` é uma observação legítima e documentada. A
 ausência de fala nunca é convertida em zero discursos nem em omissão silenciosa.

@@ -15,6 +15,7 @@ from legis.coleta.camara import (
     normalizar,
 )
 from legis.corpus_multinivel import mesclar_jsonl
+from legis.normalizacao import normalizar_camara
 
 INICIO = date(2025, 3, 1)
 FIM = date(2025, 3, 31)
@@ -129,6 +130,23 @@ class TestColetaCamara(unittest.TestCase):
         self.assertEqual(len({r["id_registro"] for r in registros}), 2)
         self.assertEqual({r["id_externo"] for r in registros}, {"11", "12"})
         self.assertEqual(auditoria[0]["discursos"], 2)
+
+    def test_id_oficial_prevalece_sobre_sumario_mutavel(self):
+        base = {
+            "idDiscurso": 99, "id_parlamentar": 1, "sumario": "Texto antigo",
+            "data_hora": "2025-03-05T10:00:00",
+            "registro_original": {"idEvento": 7},
+        }
+        primeiro = normalizar_camara(dict(base))
+        segundo = normalizar_camara({**base, "sumario": "Texto corrigido pela API"})
+        self.assertEqual(primeiro["id_registro"], segundo["id_registro"])
+
+    def test_sem_id_oficial_o_resumo_ainda_separa_falas(self):
+        base = {"id_parlamentar": 1, "sumario": "Fala A",
+                "data_hora": "2025-03-05T10:00:00", "registro_original": {}}
+        primeiro = normalizar_camara(dict(base))
+        segundo = normalizar_camara({**base, "sumario": "Fala B"})
+        self.assertNotEqual(primeiro["id_registro"], segundo["id_registro"])
 
     def test_ordem_deterministica_por_data_e_id(self):
         def fake(caminho, parametros):
