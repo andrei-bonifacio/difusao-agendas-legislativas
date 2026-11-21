@@ -12,10 +12,10 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
 from legis.armazenamento import auditar, ler_jsonl, salvar_incremental
-from legis.coleta.camara import coletar_discursos
+from legis.coleta.camara import auditar_deputado
 from legis.coleta.rede import ClienteHTTP
 from legis.coleta.senado import coletar as coletar_senado
-from legis.normalizacao import normalizar_camara, normalizar_importado
+from legis.normalizacao import normalizar_importado
 
 DESTINO = RAIZ / "data/processed/corpus.jsonl"
 BASE_CAMARA = "https://dadosabertos.camara.leg.br/api/v2"
@@ -49,15 +49,18 @@ def deputados_legislaturas(cliente: ClienteHTTP, legislaturas: list[int], limite
 def camara(args) -> list[dict]:
     cliente = ClienteHTTP(intervalo=args.intervalo)
     ids = args.ids or deputados_legislaturas(cliente, args.legislaturas, args.limite_deputados)
+    inicio, fim = date.fromisoformat(args.inicio), date.fromisoformat(args.fim)
     retorno = []
     for deputado_id in ids:
-        registros = coletar_discursos(
-            deputado_id=deputado_id, data_inicio=args.inicio,
-            data_fim=args.fim, max_paginas=args.max_paginas,
+        registros, auditoria = auditar_deputado(
+            {"id": deputado_id}, inicio, fim,
             requisitar=lambda caminho, parametros: cliente.json(BASE_CAMARA + caminho, parametros),
+            max_paginas=args.max_paginas,
         )
-        retorno.extend(normalizar_camara(registro) for registro in registros)
-        print(f"Deputado {deputado_id}: {len(registros)} registros", flush=True)
+        retorno.extend(registros)
+        print(f"Deputado {deputado_id}: {auditoria['discursos']} registros", flush=True)
+        if auditoria["erro"] is not None:
+            print(f"Deputado {deputado_id}: ERRO {auditoria['erro']}", flush=True)
     return retorno
 
 

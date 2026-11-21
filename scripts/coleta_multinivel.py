@@ -13,9 +13,8 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from legis.coleta.rede import ClienteHTTP
 from legis.corpus_multinivel import (
-    almg_pronunciamentos, camara_deputados, camara_discursos, camara_proposicoes,
-    cmsp_encerrados, cmsp_projetos, mes_limites,
-    salvar_jsonl, senado_pronunciamentos,
+    almg_pronunciamentos, camara_proposicoes, cmsp_encerrados, cmsp_projetos,
+    coletar_mes_camara, mes_limites, salvar_jsonl, senado_pronunciamentos,
 )
 
 
@@ -46,12 +45,28 @@ def main():
         "data_extracao": datetime.now(timezone.utc).isoformat(),
         "fontes": dict(anterior.get("fontes", {})),
         "observacao": "Coleta por fonte; discurso integral e resumo não são intercambiáveis",
-        "cobertura_camara": "amostra_de_deputados" if args.max_deputados else "toda_lista_57_ou_56",
         "texto_senado": bool(args.com_textos_senado),
         "cobertura_territorial": "ALMG e CMSP não formam cadeia territorial estadual-municipal alinhada",
     }
-    legislatura = 56 if args.ano <= 2022 else 57
+    # Preserva a cobertura já auditada; só a coleta da Câmara pode alterá-la.
+    if "cobertura_camara" in anterior:
+        manifesto["cobertura_camara"] = anterior["cobertura_camara"]
     for fonte in args.fontes:
+        if fonte == "camara":
+            try:
+                resumo = coletar_mes_camara(
+                    cliente, args.ano, args.mes, args.saida,
+                    max_paginas=args.max_paginas,
+                    limite_deputados=args.max_deputados,
+                )
+                manifesto["fontes"]["camara"] = resumo["fonte"]
+                manifesto["cobertura_camara"] = resumo["cobertura_camara"]
+                print("FONTE_OK", fonte, resumo["fonte"]["registros"], flush=True)
+            except Exception as exc:
+                manifesto["fontes"][fonte] = {"status": "erro", "tipo": type(exc).__name__,
+                                              "mensagem": str(exc)}
+                print("FONTE_ERRO", fonte, type(exc).__name__, str(exc), flush=True)
+            continue
         try:
             if fonte == "almg":
                 registros = almg_pronunciamentos(cliente, inicio, fim)
@@ -69,11 +84,6 @@ def main():
             elif fonte == "camara_proposicoes":
                 registros = camara_proposicoes(cliente, inicio, fim,
                                                limite_paginas=args.max_paginas_proposicoes)
-            elif fonte == "camara":
-                deputados = camara_deputados(cliente, legislatura)
-                registros = camara_discursos(cliente, deputados, inicio, fim,
-                                            limite_deputados=args.max_deputados,
-                                            limite_paginas=args.max_paginas)
             else:
                 raise ValueError("Fonte desconhecida: " + fonte)
             caminho = pasta / f"{fonte}.jsonl"
