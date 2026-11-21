@@ -19,6 +19,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from urllib.error import URLError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -115,10 +116,22 @@ def executar(fontes: list[dict], saida: Path, cliente: ClienteHTTP) -> dict:
             evento.update(status="ok", id_fonte=registro["id_fonte"],
                           sha256=hash_bruto, caracteres=len(registro["texto"]))
         except Exception as exc:
-            evento.update(status="erro", tipo_erro=type(exc).__name__,
-                          motivo=str(exc))
+            # Um erro de rede não prova ausência de documento no portal.
+            motivo = getattr(exc, "reason", None)
+            codigo_rede = getattr(motivo, "errno", None)
+            falha_rede = isinstance(exc, (URLError, TimeoutError, ConnectionError))
+            evento.update(
+                status="erro",
+                categoria_erro="rede_indisponivel" if falha_rede else "extracao_ou_fonte",
+                tipo_erro=type(exc).__name__,
+                errno_rede=codigo_rede if falha_rede else None,
+                motivo=str(exc),
+            )
         eventos.append(evento)
-        print("DOCUMENTO", casa, data, evento["status"], url, flush=True)
+        print("DOCUMENTO", casa, data, evento["status"],
+              evento.get("categoria_erro", ""),
+              evento.get("tipo_erro", ""), evento.get("motivo", ""),
+              url, flush=True)
 
     gravar_jsonl(saida / "documentos_escritos.jsonl", registros)
     # Catálogo compatível com o pareamento de sessões do PR10. Sem data/número
@@ -136,6 +149,8 @@ def executar(fontes: list[dict], saida: Path, cliente: ClienteHTTP) -> dict:
         [x for x in eventos if x["status"] != "duplicata_na_lista"]
     )
     auditoria.update({
+        "erros_de_rede": sum(e.get("categoria_erro") == "rede_indisponivel" for e in eventos),
+        "erros_de_extracao": sum(e.get("categoria_erro") == "extracao_ou_fonte" for e in eventos),
         "universo_institucional": len(casas),
         "periodo_alvo": "2019-2025",
         "documentos_distintos_extraidos": len(registros),
@@ -158,15 +173,27 @@ def main():
     p.add_argument("--limite", type=int, default=0,
                    help="0 = todas as URLs fornecidas; não significa coleção exaustiva")
     p.add_argument("--intervalo", type=float, default=1.5)
+    p.add_argument("--tentativas", type=int, default=3,
+                   help="Sondagem de disponibilidade pode usar 1 tentativa")
+    p.add_argument("--timeout", type=float, default=45,
+                   help="Segundos de espera por requisição (padrão: 45)")
     args = p.parse_args()
     if args.limite < 0:
         p.error("--limite deve ser >= 0")
     dados = ler_jsonl(args.entrada)
     if args.limite:
         dados = dados[:args.limite]
-    result = executar(dados, args.saida, ClienteHTTP(intervalo=args.intervalo, tentativas=3))
+    result = executar(
+        dados, args.saida,
+        ClienteHTTP(intervalo=args.intervalo, tentativas=args.tentativas,
+                    timeout=args.timeout),
+    )
     if result["documentos_com_erro"]:
-        sys.exit(2)
+        # 3 = todas as tentativas falharam por rede; 2 = houve falha de
+        # extração/estrutura. Nenhum dos dois significa cobertura.
+        sys.exit(3 if result["documentos_extraidos"] == 0
+                 and result["erros_de_rede"] == result["documentos_com_erro"]
+                 else 2)
 
 
 if __name__ == "__main__":
