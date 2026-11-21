@@ -1,5 +1,7 @@
 """Extração escrita oficial: documentos sem dupla contagem nem falsa cobertura."""
 import csv
+import errno
+from urllib.error import URLError
 from datetime import date
 import io
 import json
@@ -150,6 +152,31 @@ class TestEscritos(unittest.TestCase):
             brutos = list((pasta / "brutos").glob("*.html"))
             self.assertEqual(len(brutos), 1)
             self.assertEqual(brutos[0].read_bytes(), HTML_ALMG)
+
+    def test_rede_inacessivel_eh_pendente_nao_zero_documentos(self):
+        class ClienteSemRota:
+            def obter(self, url, accept=None):
+                raise URLError(OSError(errno.ENETUNREACH, "Network is unreachable"))
+
+        with TemporaryDirectory() as diretorio:
+            pasta = Path(diretorio)
+            resultado = executar([entrada()], pasta, ClienteSemRota())
+            self.assertEqual(resultado["documentos_extraidos"], 0)
+            self.assertEqual(resultado["erros_de_rede"], 1)
+            self.assertEqual(resultado["erros_de_extracao"], 0)
+            eventos = [json.loads(x) for x in
+                       (pasta / "auditoria_documentos.jsonl").read_text(
+                           encoding="utf-8").splitlines()]
+            self.assertEqual(eventos[0]["categoria_erro"], "rede_indisponivel")
+            self.assertEqual(eventos[0]["errno_rede"], errno.ENETUNREACH)
+            self.assertFalse((pasta / "documentos_escritos.jsonl").read_text(
+                encoding="utf-8").strip())
+            with (pasta / "cobertura_53_casas_2019_2025.csv").open(
+                    encoding="utf-8-sig", newline="") as arq:
+                linhas = list(csv.DictReader(arq))
+            almg_2024 = next(x for x in linhas
+                             if x["casa_id"] == "almg" and x["ano"] == "2024")
+            self.assertEqual(almg_2024["status"], "tentativa_com_erro")
 
     def test_erro_registrado_sem_inventar_ausencia_de_discursos(self):
         with TemporaryDirectory() as d:
