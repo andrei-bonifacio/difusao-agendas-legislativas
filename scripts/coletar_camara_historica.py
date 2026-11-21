@@ -60,10 +60,14 @@ def linha_mes(saida: Path, ano: int, mes: int, falhou: bool) -> dict:
     pasta = Path(saida) / str(ano) / f"{mes:02d}"
     resumo = resumo_mes_camara(pasta)
     if resumo is None:
+        status = _status_manifesto_camara(pasta)
+        if falhou or status == "ok":
+            # Falha da coleta, ou manifesto ok sem os arquivos: o mês não está são.
+            status = "erro"
         resumo = {
             "esperados": "", "com_discursos": "", "sem_discursos": "", "erros": "",
             "discursos": "", "textos_integrais": "", "completo": False,
-            "status": _status_manifesto_camara(pasta) or ("erro" if falhou else ""),
+            "status": status,
         }
     elif falhou:
         resumo["status"] = "erro"

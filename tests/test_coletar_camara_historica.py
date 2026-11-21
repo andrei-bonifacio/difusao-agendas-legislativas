@@ -65,6 +65,20 @@ class TabelaCoberturaTest(unittest.TestCase):
                 linha = next(csv.DictReader(arquivo))
             self.assertEqual(linha["completo"], "False")
             self.assertEqual(linha["discursos"], "")
+            self.assertEqual(linha["status"], "erro")
+
+    def test_falha_da_coleta_vence_manifesto_ausente(self):
+        from importlib import util as importlib_util
+
+        especificacao = importlib_util.spec_from_file_location(
+            "coletar_camara_historica", SCRIPT)
+        modulo = importlib_util.module_from_spec(especificacao)
+        especificacao.loader.exec_module(modulo)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            linha = modulo.linha_mes(Path(tmp), 2025, 4, falhou=True)
+            self.assertEqual(linha["status"], "erro")
+            self.assertEqual(linha["completo"], False)
 
     def test_contagem_vem_do_jsonl_e_nao_do_manifesto(self):
         with tempfile.TemporaryDirectory() as tmp:
