@@ -5,8 +5,6 @@ não identificadas ou fontes ausentes. Nenhuma associação é rotulada causal.
 """
 from __future__ import annotations
 
-from collections import defaultdict
-import math
 from pathlib import Path
 import json
 import re
