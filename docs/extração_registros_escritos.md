@@ -93,6 +93,29 @@ Para outras casas, fornecer JSONL com linhas como:
 É preciso substituir por URL de um documento de sessão real e pelo seletor
 efetivamente verificado. A URL de catálogo por si só não é transcrição.
 
+### Descoberta inicial de pronunciamentos ALMG
+
+Existe um utilitário **separado da extração** para navegar resultados escritos
+por intervalo e página, usando os filtros do portal. Ele produz um JSONL de
+**URLs candidatas** (não falas nem corpus completo):
+
+~~~bash
+python scripts/descobrir_pronunciamentos_almg.py \
+  --inicio 2024-02-20 --fim 2024-02-20 --max-paginas 2 \
+  --saida data/descoberta_almg
+
+python scripts/coletar_registros_escritos.py \
+  --entrada data/descoberta_almg/documentos_candidatos.jsonl \
+  --saida data/registros_escritos_piloto
+~~~
+
+O arquivo `manifesto_descoberta.json` distingue última página observada,
+limite de paginação, repetição, ausência de links e erros. Uma página sem
+botão de continuação não prova retrospectivamente a completude do intervalo.
+**Os parâmetros e o comportamento real do formulário devem ser validados**
+antes de uma coleta integral de 2019–2025. Sem validação da cobertura
+independente, nenhum mês recebe status de completo.
+
 ### Arquivos gerados
 
 | Arquivo | Interpretação |
