@@ -91,6 +91,106 @@ def escrever_fixture(dados: Path) -> list[str]:
     ]
 
 
+TEMAS = ("saúde pública e vacina", "educação e escola", "segurança pública e polícia")
+
+
+def _meses(inicio: tuple[int, int] = (2019, 1),
+           fim: tuple[int, int] = (2021, 6)) -> list[tuple[int, int]]:
+    meses = []
+    ano, mes = inicio
+    while (ano, mes) <= fim:
+        meses.append((ano, mes))
+        ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+    return meses
+
+
+def escrever_fixture_estimavel(dados: Path) -> None:
+    """Trinta meses com as quatro séries e projetos suficientes para estimar."""
+    for indice, (ano, mes) in enumerate(_meses()):
+        pasta = dados / str(ano) / f"{mes:02d}"
+        pasta.mkdir(parents=True)
+        arquivos = {}
+        for casa, campo in (("camara", "texto"), ("senado", "texto"), ("almg", "resumo")):
+            registros = []
+            for eixo_indice in range(3):
+                # Contagem com período 5, que não divide 12: evita que a
+                # proporção seja função exata do mês e deixe o desenho
+                # sazonal com posto deficiente.
+                for repeticao in range(1 + (indice * (eixo_indice + 2) + eixo_indice) % 5):
+                    registros.append({
+                        "id_registro": f"{casa}:{ano}{mes:02d}:{eixo_indice}:{repeticao}",
+                        "casa": "camara_deputados" if casa == "camara" else casa,
+                        "fonte": casa,
+                        "data_hora": (f"{ano}-{mes:02d}-"
+                                      f"{1 + (repeticao * 3 + eixo_indice) % 27:02d}T10:00:00"),
+                        "tipo_registro": "pronunciamento",
+                        "id_externo": f"{eixo_indice}-{repeticao}",
+                        campo: TEMAS[eixo_indice],
+                    })
+            arquivos[casa] = registros
+
+        projetos, encerrados = [], []
+        for posicao in range(4):
+            chave = f"P{ano}{mes:02d}{posicao}"
+            tema_indice = (posicao + indice) % 3
+            promulgado = posicao == 0 or (indice + posicao) % 5 == 0
+            projetos.append({
+                "id_registro": f"cmsp:projeto:{chave}", "id_externo": chave,
+                "casa": "cmsp", "ano": ano, "resumo": TEMAS[tema_indice],
+                "original": {
+                    "chave": chave, "tipo": "PL" if posicao % 2 == 0 else "PDL",
+                    "ano": ano, "data": f"{ano}-{mes:02d}-10",
+                    "ementa": TEMAS[tema_indice],
+                    "dataNorma": f"{ano}-{mes:02d}-11",
+                },
+            })
+            if promulgado:
+                encerrados.append({
+                    "id_registro": f"cmsp:encerrado:{chave}",
+                    "original": {"chave": chave, "motivo": "PROMULGADO",
+                                 "data": f"{ano + (mes == 12)}-{mes % 12 + 1:02d}-05"},
+                })
+
+        for nome, registros in arquivos.items():
+            (pasta / f"{nome}.jsonl").write_text(
+                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in registros),
+                encoding="utf-8",
+            )
+        (pasta / "cmsp_projetos.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in projetos),
+            encoding="utf-8",
+        )
+        (pasta / "cmsp_encerrados.jsonl").write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in encerrados),
+            encoding="utf-8",
+        )
+        manifesto = {
+            "periodo": [f"{ano}-{mes:02d}-01", f"{ano}-{mes:02d}-28"],
+            "cobertura_camara": "completa",
+            "texto_senado": True,
+            "fontes": {
+                **{nome: {
+                    "status": "ok", "registros": len(registros),
+                    "com_texto_integral": len(registros),
+                    "com_resumo": len(registros),
+                    "arquivo": f"{ano}/{mes:02d}/{nome}.jsonl",
+                } for nome, registros in arquivos.items()},
+                "cmsp_projetos": {
+                    "status": "ok", "registros": len(projetos),
+                    "com_texto_integral": 0, "com_resumo": len(projetos),
+                    "arquivo": f"{ano}/{mes:02d}/cmsp_projetos.jsonl",
+                },
+                "cmsp_encerrados": {
+                    "status": "ok", "registros": len(encerrados),
+                    "com_texto_integral": 0, "com_resumo": 0,
+                    "arquivo": f"{ano}/{mes:02d}/cmsp_encerrados.jsonl",
+                },
+            },
+        }
+        (pasta / "manifesto.json").write_text(
+            json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
 class ReproducaoTest(unittest.TestCase):
     def test_diretorio_vazio_gera_630_nao_estimaveis_e_repete(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -119,6 +219,31 @@ class ReproducaoTest(unittest.TestCase):
 
             executar(dados, saida)
             self.assertEqual(instantaneo(saida), primeiro)
+
+    def test_fixture_com_dados_estima_nos_tres_blocos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            dados = base / "dados"
+            escrever_fixture_estimavel(dados)
+            saida = base / "saida"
+            executar(dados, saida)
+
+            grade = pd.read_csv(saida / "TODAS_AS_630_ESPECIFICACOES.csv")
+            self.assertEqual(len(grade), 630)
+            estimados = grade.groupby("bloco").status.apply(
+                lambda serie: int(serie.eq("estimado").sum()))
+            self.assertGreater(estimados["temporal"], 0)
+            self.assertGreater(estimados["logit"], 0)
+            self.assertGreater(estimados["cox"], 0)
+            self.assertFalse(
+                grade.motivo.fillna("").str.contains("Erro de estimação").any(),
+                grade[grade.motivo.fillna("").str.contains("Erro de estimação")]
+                [["bloco", "eixo", "motivo"]].to_string(),
+            )
+
+            resumo = json.loads((saida / "resumo.json").read_text(encoding="utf-8"))
+            self.assertGreater(resumo["n_estimados"], 0)
+            self.assertEqual(resumo["status"]["estimado"] + resumo["status"]["nao_estimavel"], 630)
 
     def test_fixture_lista_sha256_e_repete_byte_a_byte(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -16,6 +16,8 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
+from legis.datas import mes_local
+
 EIXOS = {
     "saude": (
         "saude publica", "sistema unico de saude", "sus", "vacina", "hospital",
@@ -74,7 +76,7 @@ def preparar_registros(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Mantém separação de fala integral, resumo ALMG e projetos CMSP."""
     resumo = []
     cobertura = []
-    for manifesto_path in root.glob("[0-9][0-9][0-9][0-9]/[0-1][0-9]/manifesto*.json"):
+    for manifesto_path in sorted(root.glob("[0-9][0-9][0-9][0-9]/[0-1][0-9]/manifesto*.json")):
         manifest = json.loads(manifesto_path.read_text(encoding="utf-8"))
         periodo = manifest.get("periodo")
         for fonte, info in manifest.get("fontes", {}).items():
@@ -126,18 +128,41 @@ def preparar_registros(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                         texto = item.get("texto") or ""
                 if not data:
                     continue
-                dt = pd.to_datetime(data, errors="coerce", dayfirst=True, utc=True)
-                if pd.isna(dt):
+                mes = mes_local(data)
+                if mes is None:
                     continue
                 if not texto:
                     continue
                 resumo.append({
                     "id": item.get("id_registro"), "casa": casa, "fonte": fonte,
-                    "mes": dt.strftime("%Y-%m"), "tipo": tipo,
+                    "mes": mes.strftime("%Y-%m"), "tipo": tipo,
                     "qualidade": qualidade, "eixos": detectar(texto),
                     "texto_caracteres": len(texto),
                 })
-    return pd.DataFrame(resumo), pd.DataFrame(cobertura)
+    dados = pd.DataFrame(resumo)
+    if not dados.empty:
+        # O mesmo arquivo anual pode aparecer em mais de um manifesto.
+        dados = dados.drop_duplicates("id")
+    return dados, pd.DataFrame(cobertura)
+
+
+def _linhas_serie(grade: list[dict], casa: str, mes: str,
+                  registros: pd.DataFrame) -> None:
+    """Uma linha por eixo para a casa e o mês, com denominador explícito."""
+    tipo = "proposicao" if casa in ("cmsp_proposicoes", "almg_proposicoes") else "pronunciamento"
+    tmp = registros[registros.tipo == tipo]
+    denominador = len(tmp)
+    if denominador == 0:
+        # Ausência de texto elegível não é igual a ausência de discurso.
+        return
+    for eixo in EIXOS:
+        num = int(sum(eixo in valores for valores in tmp.eixos))
+        grade.append({
+            "casa": casa, "mes": mes, "eixo": eixo,
+            "total_registros": denominador, "registros_eixo": num,
+            "proporcao_eixo": num/denominador,
+            "tipo": tipo,
+        })
 
 
 def construir_series(registros: pd.DataFrame, cobertura: pd.DataFrame) -> pd.DataFrame:
@@ -155,27 +180,20 @@ def construir_series(registros: pd.DataFrame, cobertura: pd.DataFrame) -> pd.Dat
             (cobertura.fonte == "cmsp_projetos")
         )
     ].copy()
-    grade = []
-    for _, r in validas.iterrows():
-        casa = {"camara":"camara_deputados","cmsp_projetos":"cmsp_proposicoes"}.get(r.fonte, r.fonte)
-        for eixo in EIXOS:
-            tmp = registros[(registros.casa == casa) & (registros.mes == r.mes)] if not registros.empty else pd.DataFrame()
-            if r.fonte == "cmsp_projetos" and (tmp.empty or tmp.tipo.ne("proposicao").all()):
-                # A API anual sem data explícita não gera série mensal.
-                continue
-            tipo = "proposicao" if casa in ("cmsp_proposicoes", "almg_proposicoes") else "pronunciamento"
-            tmp = tmp[tmp.tipo == tipo] if not tmp.empty else tmp
-            denominador = len(tmp)
-            if denominador == 0:
-                # Ausência de texto elegível não é igual a ausência de discurso.
-                continue
-            num = sum(eixo in x for x in tmp.eixos)
-            grade.append({
-                "casa": casa, "mes": r.mes, "eixo": eixo,
-                "total_registros": denominador, "registros_eixo": num,
-                "proporcao_eixo": num/denominador,
-                "tipo": tipo,
-            })
+    grade: list[dict] = []
+    if registros.empty:
+        return pd.DataFrame()
+    for _, r in validas[validas.fonte != "cmsp_projetos"].iterrows():
+        casa = "camara_deputados" if r.fonte == "camara" else r.fonte
+        tmp = registros[(registros.casa == casa) & (registros.mes == r.mes)]
+        if not tmp.empty:
+            _linhas_serie(grade, casa, r.mes, tmp)
+    # A CMSP é coletada por ano e cada projeto traz a data de apresentação.
+    # A série mensal usa o mês do próprio projeto, não a pasta do manifesto.
+    if bool(validas.fonte.eq("cmsp_projetos").any()):
+        base = registros[registros.casa == "cmsp_proposicoes"]
+        for mes in sorted(base.mes.unique()):
+            _linhas_serie(grade, "cmsp_proposicoes", mes, base[base.mes == mes])
     return pd.DataFrame(grade).drop_duplicates(["casa","mes","eixo"]) if grade else pd.DataFrame()
 
 
@@ -201,8 +219,7 @@ def estimar(serie: pd.DataFrame, origem: str, destino: str,
     calendario = pd.period_range(inicio, fim, freq="M").astype(str)
     quadro = pd.DataFrame(index=calendario)
     quadro["y"] = b
-    quadro["x"] = a.shift(lag).reindex(calendario)
-    # Corrigir o lag: deslocamento sobre meses do calendário, não linhas observadas.
+    # Deslocamento sobre meses do calendário, não sobre linhas observadas.
     quadro["x"] = a.reindex(calendario).shift(lag)
     quadro = quadro.dropna().copy()
     if len(quadro) < 24:
@@ -224,6 +241,8 @@ def estimar(serie: pd.DataFrame, origem: str, destino: str,
         if len(y) < 24 or float(X["x"].std()) < 1e-10:
             return _resultado_vazio("Sem graus de liberdade ou variação do preditor")
         X = sm.add_constant(X, has_constant="add").astype(float)
+        if np.linalg.matrix_rank(X.to_numpy(dtype=float)) < X.shape[1]:
+            return _resultado_vazio("Matriz de desenho com posto deficiente (colinearidade)")
         ajuste = sm.OLS(y.astype(float), X).fit(cov_type="HAC", cov_kwds={"maxlags":3})
         if "x" not in ajuste.params.index:
             return _resultado_vazio("Coeficiente não identificado")

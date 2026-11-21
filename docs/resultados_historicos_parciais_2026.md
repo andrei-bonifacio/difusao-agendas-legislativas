@@ -6,13 +6,13 @@ Atualização: 20 de novembro de 2026. Esta nota descreve **resultados de uma an
 - Senado: 15.729 pronunciamentos, 15.039 integrais, fev/2019–jan/2023, via corpus derivado do Senado e verificado por SHA-256.
 - ALMG: 9.154 resumos oficiais de pronunciamentos, 2019–2025. **Não são transcrições integrais.**
 - Câmara Municipal de São Paulo: 7.659 projetos normativos (PL, PDL, PR, PLO, PLC), 2019–2025, de 190.917 registros de documentos diversos retornados pelo serviço anual. Desses projetos, 1.477 têm registro de encerramento cujo motivo é PROMULGADO.
-- Câmara dos Deputados: **a série completa permanece ausente**, assim como falas integrais da ALMG, transcrições municipais e outros Legislativos. A exportação de proposições ALMG também falhou (sem registros recuperados).
+- Câmara dos Deputados: **a série completa depende da execução do runner auditável** deste repositório; esta nota não a coletou. A exportação de proposições ALMG também falhou (sem registros recuperados).
 
 ## Resultados econométricos já reproduzidos
 - **192 séries temporais estimáveis** em uma grade de 576: 12 pares ordenados entre Câmara dos Deputados, Senado, ALMG e proposições da CMSP; seis eixos × quatro atrasos (0–3 meses) × duas especificações (nível com tendência/sazonalidade/HAC e primeiras diferenças/HAC).
 - **38** modelos com p<0,05; **9** após correção BH de 192 testes; os 183 não significativos após correção **permanecem registrados**.
 - **36 regressões logit** sobre associação entre tema e promulgação municipal, ajustando pelo ano de apresentação e tipo; sensibilidade a coortes 2019–2023 e PL; erros-padrão HC1.
-- **18 modelos de duração de Cox** para tempo até promulgação, com rejeições/retiradas censuradas por causa específica; controles de ano/tipo.
+- **18 modelos de duração de Cox** para tempo até promulgação, com rejeições/retiradas censuradas por causa específica e projetos sem encerramento censurados em 2025-12-31; controles de ano/tipo.
 - **384 especificações temporais adicionais não estimáveis**, explicitadas como falta de séries, **não como β=0**.
 
 ## Exemplos de resultados após correção de hipóteses

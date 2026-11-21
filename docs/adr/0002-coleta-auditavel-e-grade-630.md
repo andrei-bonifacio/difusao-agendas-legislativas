@@ -56,6 +56,26 @@ execuções uma verificação útil.
 Com diretório de dados vazio, as 630 linhas são emitidas com
 `motivo="Insumo ausente"`. O comando não inventa linhas e não quebra.
 
+## Decisão 4: datas, série municipal e censura
+
+As datas do corpus passam por `legis.datas.data_hora_local`, que lê primeiro
+`dd/mm/aaaa` e só então ISO. O caminho anterior usava
+`pd.to_datetime(..., dayfirst=True)`, que troca dia por mês em datas ISO cujo
+dia é menor ou igual a 12: `2019-01-10` virava outubro. O erro deslocava falas e
+projetos de mês e contaminava toda a série temporal.
+
+A CMSP é coletada uma vez por ano, mas cada projeto traz a data de apresentação.
+A série mensal usa o mês do próprio projeto, não a pasta do manifesto. Sem isso,
+a série municipal tinha um ponto por ano e nenhum par com a CMSP era estimável.
+Registros repetidos em mais de um manifesto são deduplicados por `id_registro`,
+para que o denominador não infle.
+
+No Cox, projeto sem encerramento é censurado em 2025-12-31, o fim do período
+alvo, e marcado como `censurado_fim_do_estudo`. Descartá-lo deixaria no risco
+apenas os projetos já encerrados, uma amostra selecionada. Ajuste que não
+converge e desenho com posto deficiente viram `nao_estimavel` com motivo
+próprio, em vez de coeficiente arbitrário.
+
 ## Alternativas descartadas
 
 - Manter a lista manual de relações: voltaria a divergir da contagem declarada.

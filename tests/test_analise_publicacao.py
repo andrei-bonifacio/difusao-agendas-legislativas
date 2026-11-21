@@ -78,8 +78,8 @@ class PrepararProjetosTest(unittest.TestCase):
         self.assertEqual(por_id.loc["A2", "evento"], "outro_motivo")
 
         self.assertFalse(bool(por_id.loc["A3", "promulgado"]))
-        self.assertEqual(por_id.loc["A3", "evento"], "sem_encerramento")
-        self.assertTrue(pd.isna(por_id.loc["A3", "duracao_meses"]))
+        self.assertEqual(por_id.loc["A3", "evento"], "censurado_fim_do_estudo")
+        self.assertGreater(por_id.loc["A3", "duracao_meses"], 0)
 
     def test_sem_dados_devolve_colunas(self):
         df = preparar_projetos([], [])
@@ -111,6 +111,32 @@ class BlocosTest(unittest.TestCase):
         self.assertEqual(tuple(df.columns), COLUNAS)
         self.assertEqual(df.groupby(["eixo", "amostra"]).size().max(), 1)
         self.assertTrue(df.bloco.eq("cox").all())
+
+    def test_cox_estima_e_nao_mascara_erro_de_ajuste(self):
+        df = executar_cox(projetos_sinteticos(), EIXOS)
+        saude = df[df.eixo == "saude"]
+        self.assertTrue(saude.status.eq("estimado").any())
+        self.assertFalse(saude.motivo.fillna("").str.contains("Erro de estimação").any())
+        estimado = saude[saude.status == "estimado"].iloc[0]
+        self.assertGreater(int(estimado["n_observacoes"]), 0)
+        self.assertLess(float(estimado["p_valor"]), 0.05)
+
+    def test_projeto_sem_data_de_encerramento_e_censurado(self):
+        projetos = [
+            {"original": {"chave": "B1", "tipo": "PL", "ano": 2020,
+                          "data": "2020-01-15", "ementa": "Saúde"}},
+        ]
+        df = preparar_projetos(projetos, [])
+        self.assertEqual(df.iloc[0]["evento"], "censurado_fim_do_estudo")
+        self.assertFalse(bool(df.iloc[0]["promulgado"]))
+        self.assertGreater(df.iloc[0]["duracao_meses"], 60)
+
+    def test_projeto_sem_data_de_apresentacao_fica_sem_duracao(self):
+        projetos = [{"original": {"chave": "C1", "tipo": "PL", "ano": 2020,
+                                  "ementa": "Saúde"}}]
+        df = preparar_projetos(projetos, [])
+        self.assertEqual(df.iloc[0]["evento"], "sem_encerramento")
+        self.assertTrue(pd.isna(df.iloc[0]["duracao_meses"]))
 
     def test_vazio_nao_imputa_zero(self):
         vazio = pd.DataFrame({c: pd.Series(dtype=object) for c in COLUNAS_PROJETOS})

@@ -17,6 +17,7 @@ import pandas as pd
 import statsmodels.api as sm
 
 from legis.analise_multinivel import detectar
+from legis.datas import data_hora_local
 from legis.especificacoes import VARIANTES_COX, VARIANTES_LOGIT
 from legis.normalizacao import escolher
 
@@ -41,6 +42,11 @@ CAMPOS_DATA_ENCERRAMENTO = (
 CAMPOS_MOTIVO = (
     "motivo", "motivoencerramento", "descricaomotivo", "situacao", "descricaosituacao",
 )
+
+# Projetos ainda sem encerramento são censurados no fim do período-alvo, não
+# descartados. Descartá-los deixaria no risco apenas os projetos já encerrados,
+# que é uma amostra selecionada.
+FIM_DO_ESTUDO = pd.Timestamp("2025-12-31")
 
 
 def _original(registro: dict) -> dict:
@@ -69,11 +75,11 @@ def _data(bruto: dict, campos: tuple[str, ...]):
         valor = escolher(bruto, campo)
         if valor is None:
             continue
-        data = pd.to_datetime(valor, errors="coerce", dayfirst=True)
-        if isinstance(data, pd.Timestamp) and data.tzinfo is not None:
-            data = data.tz_localize(None)
-        if not pd.isna(data):
-            return data
+        data = data_hora_local(valor)
+        if data is None:
+            continue
+        # Timestamps sem fuso, para comparar com FIM_DO_ESTUDO e medir duração.
+        return pd.Timestamp(data).tz_localize(None)
     return pd.NaT
 
 
@@ -99,8 +105,8 @@ def _texto(bruto: dict) -> str:
 
 def _item_encerramento(registro: dict) -> dict:
     bruto = _original(registro)
-    motivo = next((escolher(bruto, c) for c in CAMPOS_MOTIVO
-                   if escolher(bruto, c) is not None), None)
+    motivo = next((valor for campo in CAMPOS_MOTIVO
+                   if (valor := escolher(bruto, campo)) is not None), None)
     data = _data(bruto, CAMPOS_DATA_ENCERRAMENTO)
     return {
         "promulgado": str(motivo).strip().casefold() == "promulgado" if motivo else False,
@@ -123,13 +129,10 @@ def preparar_projetos(registros_projetos: list[dict],
         return pd.DataFrame({c: pd.Series(dtype=object) for c in COLUNAS_PROJETOS})
 
     encerramentos: dict[str, dict] = {}
-    por_serial: dict[str, dict] = {}
     for registro in registros_encerrados or []:
-        item = _item_encerramento(registro)
         chave = _chave(registro)
         if chave:
-            encerramentos.setdefault(chave, item)
-        por_serial.setdefault(_serializado(_original(registro)), item)
+            encerramentos.setdefault(chave, _item_encerramento(registro))
 
     linhas = []
     vistos: set[str] = set()
@@ -147,14 +150,17 @@ def preparar_projetos(registros_projetos: list[dict],
         tipo = escolher(registro, "tipo_projeto", "tipo") or escolher(bruto, "tipo", "tipoprojeto")
 
         encerramento = encerramentos.get(chave) if chave else None
-        if encerramento is None:
-            encerramento = por_serial.get(_serializado(bruto))
 
         if encerramento is None:
-            evento = "sem_encerramento"
+            # Sem encerramento: censura administrativa no fim do período-alvo.
+            if not pd.isna(data_apresentacao) and data_apresentacao <= FIM_DO_ESTUDO:
+                evento = "censurado_fim_do_estudo"
+                duracao = float((FIM_DO_ESTUDO - data_apresentacao).days / 30.4375)
+            else:
+                evento = "sem_encerramento"
+                duracao = math.nan
             promulgado = False
             mes_encerramento = math.nan
-            duracao = math.nan
         else:
             promulgado = bool(encerramento["promulgado"])
             evento = "promulgado" if promulgado else "outro_motivo"
@@ -219,20 +225,41 @@ def _erro(exc: Exception) -> str:
     return f"Erro de estimação ({type(exc).__name__}): {str(exc).replace(chr(10), ' ')}"
 
 
+def _coeficientes(ajuste, termo: str) -> tuple[float, float, float, float, float] | None:
+    """Extrai coeficiente, erro, p e IC do termo, aceitando Series ou ndarray.
+
+    ``PHReg.from_formula`` devolve parâmetros como ndarray sem índice, embora
+    preserve os nomes em ``model.exog_names``. O logit devolve Series.
+    """
+    params, bse, pvalues = ajuste.params, ajuste.bse, ajuste.pvalues
+    intervalo = ajuste.conf_int()
+    if isinstance(params, pd.Series):
+        if termo not in params.index:
+            return None
+        linha = intervalo.loc[termo]
+        inferior, superior = float(linha.iloc[0]), float(linha.iloc[1])
+        return (float(params.loc[termo]), float(bse.loc[termo]),
+                float(pvalues.loc[termo]), inferior, superior)
+    else:
+        nomes = list(getattr(ajuste.model, "exog_names", []) or [])
+        if termo not in nomes:
+            return None
+        posicao = nomes.index(termo)
+        inferior, superior = float(intervalo[posicao][0]), float(intervalo[posicao][1])
+        return (float(params[posicao]), float(bse[posicao]), float(pvalues[posicao]),
+                inferior, superior)
+
+
 def _resultado_estimado(bloco: str, eixo: str, amostra: str, controle,
                         desfecho: str, ajuste, termo: str, n: int) -> dict:
-    parametros = ajuste.params
-    if termo not in parametros.index:
+    retornos = getattr(ajuste, "mle_retvals", None) or {}
+    if retornos.get("converged") is False:
+        return _linha_vazia(bloco, eixo, amostra, controle, desfecho,
+                            "Ajuste não convergiu", n)
+    valores = _coeficientes(ajuste, termo)
+    if valores is None:
         return _linha_vazia(bloco, eixo, amostra, controle, desfecho,
                             "Coeficiente do tema não identificado", n)
-    intervalo = ajuste.conf_int()
-    if hasattr(intervalo, "loc"):
-        intervalo = intervalo.loc[termo]
-        inferior, superior = float(intervalo.iloc[0]), float(intervalo.iloc[1])
-    else:  # pragma: no cover - formato alternativo do statsmodels
-        inferior, superior = float(intervalo[0]), float(intervalo[1])
-    valores = (float(parametros[termo]), float(ajuste.bse[termo]),
-               float(ajuste.pvalues[termo]), inferior, superior)
     if not all(math.isfinite(valor) for valor in valores):
         return _linha_vazia(bloco, eixo, amostra, controle, desfecho,
                             "Estimativa não finita (separação ou colinearidade)", n)
@@ -242,7 +269,7 @@ def _resultado_estimado(bloco: str, eixo: str, amostra: str, controle,
         "coeficiente": valores[0],
         "erro_padrao": valores[1],
         "p_valor": valores[2],
-        "ic95_inferior": inferior, "ic95_superior": superior,
+        "ic95_inferior": valores[3], "ic95_superior": valores[4],
         "n_observacoes": int(n), "motivo": None,
     }
 
@@ -316,8 +343,9 @@ def executar_cox(projetos: pd.DataFrame, eixos: dict) -> pd.DataFrame:
                 continue
 
             df = _recorte(projetos, eixo, amostra)
-            sem_duracao = int(df["duracao_meses"].isna().sum())
-            df = df[df["duracao_meses"].notna()].copy()
+            duracao = pd.to_numeric(df["duracao_meses"], errors="coerce")
+            sem_duracao = int((duracao.isna() | (duracao <= 0)).sum())
+            df = df[duracao.gt(0)].copy()
             motivo = _motivo_recorte(df)
             eventos = int(pd.to_numeric(df["promulgado"], errors="coerce").fillna(0).sum())
             if motivo is None and eventos == 0:

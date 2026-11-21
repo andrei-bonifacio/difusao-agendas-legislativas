@@ -107,9 +107,12 @@ def _unificar(partes: list[pd.DataFrame]) -> pd.DataFrame:
 def _rotulo(registro: dict) -> str:
     bloco = registro["bloco"]
     if bloco == "temporal":
+        atraso = registro["defasagem_meses"]
+        atraso = (str(int(atraso)) if pd.notna(atraso) and float(atraso).is_integer()
+                  else str(atraso))
         return (f"{registro['origem']} para {registro['destino']} | "
                 f"eixo {registro['eixo']} | defasagem "
-                f"{registro['defasagem_meses']} mês(es) | {registro['modelo']}")
+                f"{atraso} mês(es) | {registro['modelo']}")
     controle = ("sim" if bool(registro["controle_tipo"]) else "não"
                 if pd.notna(registro["controle_tipo"]) else "não se aplica")
     if bloco == "logit":
