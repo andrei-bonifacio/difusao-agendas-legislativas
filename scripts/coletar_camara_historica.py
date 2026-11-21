@@ -42,14 +42,28 @@ def listar_meses(inicio: tuple[int, int], fim: tuple[int, int]) -> list[tuple[in
     return meses
 
 
+def _status_manifesto_camara(pasta: Path) -> str:
+    """Status da fonte no manifesto, lido mesmo quando os dados sumiram."""
+    caminho = Path(pasta) / "manifesto.json"
+    if not caminho.exists():
+        return ""
+    try:
+        manifesto = json.loads(caminho.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return ""
+    fonte = (manifesto.get("fontes") or {}).get("camara") or {}
+    return str(fonte.get("status") or "")
+
+
 def linha_mes(saida: Path, ano: int, mes: int, falhou: bool) -> dict:
     """Monta a linha da tabela a partir dos arquivos do mês, não da memória."""
-    resumo = resumo_mes_camara(Path(saida) / str(ano) / f"{mes:02d}")
+    pasta = Path(saida) / str(ano) / f"{mes:02d}"
+    resumo = resumo_mes_camara(pasta)
     if resumo is None:
         resumo = {
             "esperados": "", "com_discursos": "", "sem_discursos": "", "erros": "",
             "discursos": "", "textos_integrais": "", "completo": False,
-            "status": "erro" if falhou else "",
+            "status": _status_manifesto_camara(pasta) or ("erro" if falhou else ""),
         }
     elif falhou:
         resumo["status"] = "erro"

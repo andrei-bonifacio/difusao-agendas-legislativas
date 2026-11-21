@@ -245,6 +245,26 @@ class ReproducaoTest(unittest.TestCase):
             self.assertGreater(resumo["n_estimados"], 0)
             self.assertEqual(resumo["status"]["estimado"] + resumo["status"]["nao_estimavel"], 630)
 
+    def test_execucao_parcial_nao_sobrescreve_arquivo_completo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            dados = base / "dados"
+            dados.mkdir()
+            saida = base / "saida"
+            executar(dados, saida)
+            completo = (saida / "TODAS_AS_630_ESPECIFICACOES.csv").read_bytes()
+
+            parcial = subprocess.run(
+                [sys.executable, str(SCRIPT), "--dados", str(dados),
+                 "--saida", str(saida), "--blocos", "logit"],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(parcial.returncode, 0, parcial.stderr)
+            self.assertEqual(
+                (saida / "TODAS_AS_630_ESPECIFICACOES.csv").read_bytes(), completo)
+            self.assertTrue(
+                (saida / "parcial_logit" / "ESPECIFICACOES_PARCIAL_logit.csv").exists())
+
     def test_fixture_lista_sha256_e_repete_byte_a_byte(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

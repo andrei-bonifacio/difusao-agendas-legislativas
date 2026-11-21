@@ -173,7 +173,16 @@ def resumo_mes_camara(pasta: Path) -> dict | None:
     registros = ler_jsonl(arquivo_registros)
     erros = sum(r.get("status") == STATUS_ERRO for r in auditoria)
     auditados = sum(int(r.get("discursos") or 0) for r in auditoria)
-    completo = (bool(auditoria) and erros == 0
+    status_manifesto = str(
+        (manifesto.get("fontes", {}).get("camara") or {}).get("status") or "")
+    if status_manifesto == "erro":
+        # Uma atualização que falhou não pode herdar os arquivos da anterior.
+        status = "erro"
+    elif auditoria and erros == 0:
+        status = "ok"
+    else:
+        status = "parcial"
+    completo = (status == "ok"
                 and manifesto.get("cobertura_camara") == "completa"
                 and len(registros) >= auditados)
     return {
@@ -184,7 +193,7 @@ def resumo_mes_camara(pasta: Path) -> dict | None:
         "discursos": len(registros),
         "textos_integrais": sum(r.get("texto") is not None for r in registros),
         "completo": completo,
-        "status": "ok" if auditoria and erros == 0 else "parcial",
+        "status": status,
     }
 
 

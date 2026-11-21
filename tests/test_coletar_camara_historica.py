@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -76,6 +77,32 @@ class TabelaCoberturaTest(unittest.TestCase):
             resumo = resumo_mes_camara(pasta)
             self.assertEqual(resumo["discursos"], 2)
             self.assertEqual(resumo["textos_integrais"], 2)
+
+    def test_manifesto_com_erro_vence_os_arquivos_antigos(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            saida = Path(tmp)
+            coletar_mes_camara(ClienteFalso(), 2025, 1, saida)
+            pasta = saida / "2025" / "01"
+            manifesto = json.loads((pasta / "manifesto.json").read_text(encoding="utf-8"))
+            manifesto["cobertura_camara"] = "completa"
+            manifesto["fontes"]["camara"] = {"status": "erro", "tipo": "HTTPError"}
+            (pasta / "manifesto.json").write_text(
+                json.dumps(manifesto, ensure_ascii=False), encoding="utf-8")
+
+            resumo = resumo_mes_camara(pasta)
+            self.assertEqual(resumo["status"], "erro")
+            self.assertFalse(resumo["completo"])
+
+            resultado = subprocess.run(
+                [sys.executable, str(SCRIPT), "--inicio", "2025-01",
+                 "--fim", "2025-01", "--tabela-somente", "--saida", str(saida)],
+                cwd=ROOT, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(resultado.returncode, 0, resultado.stderr)
+            with (saida / "cobertura_camara.csv").open(encoding="utf-8") as arquivo:
+                linha = next(csv.DictReader(arquivo))
+            self.assertEqual(linha["status"], "erro")
+            self.assertEqual(linha["completo"], "False")
 
     def test_mes_ausente_ficheiros_nao_inventa_contagem(self):
         with tempfile.TemporaryDirectory() as tmp:

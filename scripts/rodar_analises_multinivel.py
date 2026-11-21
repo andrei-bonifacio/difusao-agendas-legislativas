@@ -212,6 +212,10 @@ def main() -> int:
                         default=list(BLOCOS))
     args = parser.parse_args()
     selecionados = [bloco for bloco in BLOCOS if bloco in set(args.blocos)]
+    completo = selecionados == list(BLOCOS)
+    if not completo:
+        # Execução parcial não pode dividir pasta com um CSV completo anterior.
+        args.saida = args.saida / ("parcial_" + "_".join(selecionados))
     args.saida.mkdir(parents=True, exist_ok=True)
 
     regs, cobertura = preparar_registros(args.dados)
@@ -251,7 +255,6 @@ def main() -> int:
         if obtido != esperados[bloco]:
             raise RuntimeError(
                 f"Bloco {bloco}: {obtido} linhas, esperado {esperados[bloco]}")
-    completo = selecionados == list(BLOCOS)
     if completo and len(grade) != tamanhos["total"]:
         raise RuntimeError(
             f"Grade: {len(grade)} linhas, esperado {tamanhos['total']}")
