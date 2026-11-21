@@ -213,10 +213,10 @@
         "inicio": "2019-01-01",
         "fim": "2025-12-31"
       },
-      "fonte_escrita_url": "https://www.cl.df.gov.br/",
+      "fonte_escrita_url": null,
       "fonte_audiovisual_url": null,
       "situacao_cobertura": "nao_auditada",
-      "observacao": "Exerce competências estaduais e municipais; Brasília não possui Câmara Municipal."
+      "observacao": "Exerce competências estaduais e municipais; Brasília não possui Câmara Municipal. Portal institucional: https://www.cl.df.gov.br/; localizar acervo específico antes da coleta."
     },
     {
       "id": "al_es",
