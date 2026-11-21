@@ -103,6 +103,8 @@ def main() -> None:
     parser.add_argument("--intervalo", type=float, default=1.2)
     parser.add_argument("--saida", type=Path, default=ROOT / "data/multinivel")
     parser.add_argument("--refazer", action="store_true")
+    parser.add_argument("--tabela-somente", action="store_true",
+                        help="Reconstrói cobertura_camara.csv a partir dos meses já gravados")
     parser.add_argument("--falhar-se-incompleto", action="store_true")
     args = parser.parse_args()
 
@@ -114,6 +116,14 @@ def main() -> None:
         parser.error("Limites de coleta precisam ser não negativos e max_paginas >= 1")
 
     periodos = listar_meses(args.inicio, args.fim)
+    if args.tabela_somente:
+        linhas = escrever_tabela(args.saida, periodos, set())
+        completos = sum(1 for linha in linhas if linha["completo"] is True)
+        print("TABELA_CAMARA", json.dumps({
+            "meses": len(linhas), "completos": completos,
+            "incompletos": len(linhas) - completos,
+        }, ensure_ascii=False), flush=True)
+        return
     cliente = ClienteHTTP(intervalo=args.intervalo, tentativas=4)
     falhas: set[tuple[int, int]] = set()
     linhas: list[dict] = []

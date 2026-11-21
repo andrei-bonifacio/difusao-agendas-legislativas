@@ -151,12 +151,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Baixar todos os históricos parciais, mesmo após falhas
         uses: actions/download-artifact@v4
         with:
           pattern: historico-*
           merge-multiple: true
           path: data/multinivel
+      - name: Reconstruir a tabela de cobertura dos sete anos
+        run: >-
+          python scripts/coletar_camara_historica.py
+          --inicio 2019-01 --fim 2025-12 --tabela-somente
       - name: Arquivar o acervo histórico consolidado por 90 dias
         uses: actions/upload-artifact@v4
         with:

@@ -147,6 +147,8 @@ O runner percorre os meses em ordem, retoma meses já completos e reescreve
 `data/multinivel/cobertura_camara.csv` depois de cada mês. A tabela tem as
 colunas `ano,mes,esperados,com_discursos,sem_discursos,erros,discursos,textos_integrais,completo,status`.
 Um mês com falha continua no acervo; nada é apagado e nenhum erro vira zero.
+Com um acervo já baixado, `--tabela-somente` reconstrói a tabela sem consultar
+a rede.
 
 **Atenção:** coletas históricas diferentes não devem sobrescrever dados de uma mesma fonte sem reconciliação e verificação de integridade. O fluxo ainda precisa de aperfeiçoamentos para execução incremental robusta, consolidação e armazenamento durável.
 
