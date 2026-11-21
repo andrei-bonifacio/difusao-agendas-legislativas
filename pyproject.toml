@@ -9,5 +9,8 @@ description = "Coleta e análise reproduzível de discursos legislativos brasile
 requires-python = ">=3.11"
 dependencies = ["striprtf>=0.0.26,<1"]
 
+[project.optional-dependencies]
+escritos = ["beautifulsoup4>=4.12,<5", "pypdf>=5,<7"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
