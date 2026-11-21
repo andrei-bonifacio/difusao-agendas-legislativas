@@ -10,8 +10,12 @@ permissions:
   contents: read
 
 jobs:
+  # A coleta histórica completa consome horas de API e só roda por acionamento
+  # manual. Em pull request, a sondagem real fica em coleta-piloto.yml e em
+  # auditar-fontes-multinivel.yml; a grade de 630 continua rodando aqui.
   senate-2019-2023:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +35,7 @@ jobs:
 
   almg-2019-2025:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +55,7 @@ jobs:
 
   cmsp-2019-2025:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +77,7 @@ jobs:
 
   almg-proposicoes-2019-2025:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -92,6 +99,7 @@ jobs:
     # Um ano por job: a coleta completa de 2019-2025 não cabe no limite de 6 h
     # de uma única execução. Dois jobs por vez respeitam a API.
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 300
     strategy:
       fail-fast: false
@@ -130,6 +138,7 @@ jobs:
       - run: python -m pip install -e . pandas numpy statsmodels
       - name: Baixar todos os resultados brutos disponíveis
         uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: historico-*
           merge-multiple: true
@@ -149,6 +158,7 @@ jobs:
     needs: [senate-2019-2023, almg-2019-2025, cmsp-2019-2025, almg-proposicoes-2019-2025, camara-2019-2025]
     if: always()
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
