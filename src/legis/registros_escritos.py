@@ -179,6 +179,7 @@ def extrair_documento(fonte: dict, bruto: bytes, politica: dict) -> dict:
         "tipo_registro": "documento_escrito_pendente_conciliacao",
         "url_fonte": url,
         "data_documento": data.isoformat(),
+        "data_sessao": fonte.get("data_sessao"),
         "id_sessao": fonte.get("id_sessao"),
         "tipo_sessao": fonte.get("tipo_sessao"),
         "numero_sessao": fonte.get("numero_sessao"),
