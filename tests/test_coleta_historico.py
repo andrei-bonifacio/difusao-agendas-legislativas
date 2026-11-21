@@ -16,9 +16,21 @@ class TestColetaHistorica(unittest.TestCase):
             def json(self, url, params):
                 if params["pagina"] == 1:
                     return {"dados": [{"id": 1}, {"id": 2}]}
-                return {"dados": [{"id": 2}, {"id": 3}]}
+                if params["pagina"] == 2:
+                    return {"dados": [{"id": 2}, {"id": 3}]}
+                return {"dados": []}
         saida = list(paginas_camara(Cliente(), date(2024, 1, 1), date(2024, 1, 31), itens=2))
         self.assertEqual([r["id"] for r in saida], [1, 2, 3])
+
+    def test_pagina_repetida_nao_finge_cobertura_completa(self):
+        class ClienteRepetido:
+            def json(self, url, params):
+                return {"dados": [{"id": 1}, {"id": 2}]}
+
+        with self.assertRaisesRegex(ValueError, "sem novos IDs"):
+            list(paginas_camara(
+                ClienteRepetido(), date(2024, 1, 1), date(2024, 1, 31), itens=2
+            ))
 
 
 if __name__ == "__main__":
