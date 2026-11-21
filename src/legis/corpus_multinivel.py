@@ -129,6 +129,77 @@ def camara_discursos(cliente: ClienteHTTP, deputados: list[dict], inicio: date, 
     return saida
 
 
+
+def camara_proposicoes(cliente: ClienteHTTP, inicio: date, fim: date,
+                       itens_por_pagina: int = 100,
+                       limite_paginas: int = 5000) -> list[dict]:
+    """Coleta oficial de proposições por mês, com paginação e deduplicação.
+
+    Um retorno cheio com nenhum ID novo é considerado resposta inconsistente,
+    não uma coleta completa. Não confundir ementa com texto integral.
+    """
+    if fim < inicio:
+        raise ValueError("Câmara: fim anterior ao início")
+    if itens_por_pagina < 1 or limite_paginas < 1:
+        raise ValueError("Câmara: limites de paginação devem ser positivos")
+
+    resultado = []
+    vistos = set()
+    for pagina in range(1, limite_paginas + 1):
+        resp = cliente.json(CAMARA + "/proposicoes", {
+            "dataInicio": inicio.isoformat(),
+            "dataFim": fim.isoformat(),
+            "pagina": pagina,
+            "itens": itens_por_pagina,
+            "ordem": "ASC",
+            "ordenarPor": "id",
+        })
+        dados = resp.get("dados") if isinstance(resp, dict) else None
+        if not isinstance(dados, list):
+            raise ValueError(f"Câmara: resposta de proposições inválida, página {pagina}")
+        if len(dados) > itens_por_pagina:
+            raise ValueError("Câmara: API retornou mais itens que o tamanho de página solicitado")
+
+        novos = 0
+        for item in dados:
+            if not isinstance(item, dict) or item.get("id") is None:
+                raise ValueError("Câmara: proposição sem ID oficial")
+            codigo = str(item["id"])
+            if codigo in vistos:
+                continue
+            vistos.add(codigo)
+            novos += 1
+            resultado.append({
+                "id_registro": "camara_proposicoes:" + codigo,
+                "id_externo": codigo,
+                "casa": "camara_proposicoes",
+                "esfera": "federal",
+                "tipo_registro": "proposicao",
+                "tipo_projeto": item.get("siglaTipo"),
+                "numero": item.get("numero"),
+                "ano": item.get("ano"),
+                "data_hora": item.get("dataApresentacao"),
+                "resumo": item.get("ementa"),
+                "texto": None,
+                "qualidade_texto": "ementa_oficial_nao_integral",
+                "url_fonte": item.get("uri") or f"{CAMARA}/proposicoes/{codigo}",
+                "status_proposicao": item.get("statusProposicao"),
+                "original": item,
+            })
+
+        if len(dados) < itens_por_pagina:
+            return resultado
+        if novos == 0:
+            raise ValueError(
+                f"Câmara: página {pagina} cheia sem novos IDs; "
+                "paginação repetida ou inconsistente (cobertura não confirmada)"
+            )
+
+    raise RuntimeError(
+        f"Câmara: mais de {limite_paginas} páginas no período; "
+        "coleta interrompida sem declarar cobertura completa"
+    )
+
 def senado_pronunciamentos(cliente: ClienteHTTP, inicio: date, fim: date,
                            incluir_texto: bool = False) -> list[dict]:
     # A função existente utiliza janelas quinzenais e preserva ID oficial.

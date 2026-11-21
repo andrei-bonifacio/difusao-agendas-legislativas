@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from legis.coleta.rede import ClienteHTTP
 from legis.corpus_multinivel import (
-    almg_pronunciamentos, camara_deputados, camara_discursos,
+    almg_pronunciamentos, camara_deputados, camara_discursos, camara_proposicoes,
     cmsp_encerrados, cmsp_projetos, mes_limites,
     salvar_jsonl, senado_pronunciamentos,
 )
@@ -27,6 +27,7 @@ def main():
     p.add_argument("--max-deputados", type=int, default=12,
                    help="0 = todos (coleta completa por mês; requer tempo)")
     p.add_argument("--max-paginas", type=int, default=25)
+    p.add_argument("--max-paginas-proposicoes", type=int, default=5000)
     p.add_argument("--com-textos-senado", action="store_true")
     p.add_argument("--intervalo", type=float, default=1.2)
     p.add_argument("--saida", type=Path, default=ROOT / "data/multinivel")
@@ -65,6 +66,9 @@ def main():
             elif fonte == "senado":
                 registros = senado_pronunciamentos(cliente, inicio, fim,
                                                    incluir_texto=args.com_textos_senado)
+            elif fonte == "camara_proposicoes":
+                registros = camara_proposicoes(cliente, inicio, fim,
+                                               limite_paginas=args.max_paginas_proposicoes)
             elif fonte == "camara":
                 deputados = camara_deputados(cliente, legislatura)
                 registros = camara_discursos(cliente, deputados, inicio, fim,
@@ -79,6 +83,7 @@ def main():
                 "com_texto_integral": sum(bool(r.get("texto")) for r in registros),
                 "com_resumo": sum(bool(r.get("resumo")) for r in registros),
                 "arquivo": str(caminho.relative_to(args.saida)),
+                "escopo": "mensal" if fonte not in ("cmsp_projetos", "cmsp_encerrados") else "anual",
             }
             print("FONTE_OK", fonte, len(registros), flush=True)
         except Exception as exc:

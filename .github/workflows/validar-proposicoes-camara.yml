@@ -1,0 +1,52 @@
+name: Validar proposições da Câmara — paginação e API
+
+on:
+  pull_request:
+    paths:
+      - 'src/legis/corpus_multinivel.py'
+      - 'scripts/coleta_multinivel.py'
+      - 'scripts/coletar_serie_historica.py'
+      - 'tests/test_proposicoes_camara.py'
+      - '.github/workflows/validar-proposicoes-camara.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar pacote
+        run: python -m pip install -e .
+      - name: Testar respostas simuladas e deduplicação
+        run: python -m unittest discover -s tests -p 'test_proposicoes_camara.py' -v
+      - name: Coleta oficial limitada a um mês
+        run: |
+          python scripts/coleta_multinivel.py --ano 2025 --mes 1 --fontes camara_proposicoes --max-paginas-proposicoes 30 --intervalo 1.2 --saida data/sondagem --falhar-se-incompleto
+      - name: Validar manifesto de cobertura
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m=json.loads(Path("data/sondagem/2025/01/manifesto.json").read_text(encoding="utf-8"))
+          info=m["fontes"]["camara_proposicoes"]
+          assert info["status"] == "ok", info
+          assert info["escopo"] == "mensal", info
+          p=Path("data/sondagem")/info["arquivo"]
+          assert p.exists(), p
+          assert sum(1 for line in p.open(encoding="utf-8") if line.strip()) == info["registros"]
+          print("AUDITORIA_CAMARA_PROPOSICOES", info["registros"], info["status"])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prova-proposicoes-camara
+          path: data/sondagem/2025/01
+          retention-days: 7
+          if-no-files-found: warn
