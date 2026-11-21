@@ -4,7 +4,7 @@ Pesquisa aplicada de **processamento de linguagem natural (PLN), Ciência Polít
 
 **Escopo temático:** saúde; educação; segurança pública; tributação; políticas sociais; pautas morais e de costumes. **Não** há indicadores econômicos como resultados do projeto.
 
-> **Estado do projeto (20/11/2026): em desenvolvimento, com cobertura ainda parcial.** Existem coletores e análises exploratórias multinível na branch do [PR #6](https://github.com/andrei-bonifacio/difusao-agendas-legislativas/pull/6). O projeto **não concluiu** a coleta de todas as casas, não validou modelos supervisionados de sentimento/posicionamento e **não identificou causalmente** efeitos dos discursos sobre leis ou programas. Não confundir os resultados do piloto RS/2024 com os resultados da pesquisa multinível.
+> **Estado do projeto (20/11/2026): em desenvolvimento, com cobertura ainda parcial.** O [PR #6](https://github.com/andrei-bonifacio/difusao-agendas-legislativas/pull/6) já foi incorporado à `main`; esta etapa acrescenta a coleta oficial de proposições federais sem criar outro pipeline. O projeto **não concluiu** a coleta de todas as casas, não validou modelos supervisionados de sentimento/posicionamento e **não identificou causalmente** efeitos dos discursos sobre leis ou programas. Não confundir os resultados do piloto RS/2024 com os resultados da pesquisa multinível.
 
 ## 1. Pergunta de pesquisa
 
@@ -16,7 +16,7 @@ O desenho separa três níveis de evidência: (i) prevalência temática e mudan
 
 | Fonte | Conteúdo implementado | Período-alvo / observações |
 | --- | --- | --- |
-| Câmara dos Deputados | API oficial; discursos por parlamentar e dados de deputados | Coletor operacional em amostras; **corpus histórico integral da Câmara não consolidado** |
+| Câmara dos Deputados | API oficial; discursos por parlamentar, dados de deputados e **proposições por mês** | O coletor de proposições tem paginação, deduplicação e retomada; **corpus histórico integral de discursos da Câmara não consolidado** |
 | Senado Federal | API oficial e importação opcional de corpus derivado com SHA-256 | Corpus derivado disponível para 2019–jan./2023; não representa todo 2019–2025 |
 | Assembleia Legislativa de Minas Gerais (ALMG) | Pesquisa oficial de pronunciamentos | Coleta mensal de **resumos/metadados**, não transcrições integrais |
 | Proposições da ALMG | Tentativa de exportação CSV anual | Fonte retornou **sem conteúdo/HTTP 204** nas auditorias; não declarar número zero de projetos |
@@ -44,7 +44,7 @@ Os dados das diferentes casas **não são homogêneos**: uma transcrição integ
 │   └── analise_multinivel.py   # Grade de modelos associativos e classificação lexical
 ├── scripts/
 │   ├── coleta_multinivel.py
-│   ├── coletar_serie_historica.py
+│   ├── coletar_serie_historica.py  # inclui camara_proposicoes
 │   ├── importar_senado_2019_2023.py
 │   ├── importar_proposicoes_almg.py
 │   └── rodar_analises_multinivel.py
@@ -62,7 +62,7 @@ Os dados das diferentes casas **não são homogêneos**: uma transcrição integ
 ~~~bash
 git clone https://github.com/andrei-bonifacio/difusao-agendas-legislativas.git
 cd difusao-agendas-legislativas
-git switch feat/pesquisa-completa-multinivel-2019-2025
+git switch fix/integrar-proposicoes-camara-pipeline
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ~~~
@@ -84,6 +84,23 @@ python scripts/coleta_multinivel.py --ano 2025 --mes 3 --fontes senado almg cama
 ~~~
 
 Por padrão, a execução do Senado nessa rotina **não** solicita o texto integral, e o total de deputados é **amostral**. Os manifestos e os JSONL são escritos em `data/multinivel/2025/03/`.
+
+
+### Proposições da Câmara dos Deputados (coletor integrado)
+
+A consulta utiliza **o mesmo núcleo** `src/legis/corpus_multinivel.py` que as outras fontes, sem incorporar `scripts/coletar_historico.py` do PR #5.
+
+~~~bash
+# Um mês de proposições federais (API oficial)
+python scripts/coleta_multinivel.py --ano 2025 --mes 3 --fontes camara_proposicoes
+
+# Histórico de proposições federais por meses, de 2019 a 2025
+python scripts/coletar_serie_historica.py --fonte camara_proposicoes --inicio 2019 --fim 2025
+~~~
+
+A execução histórica de `camara_proposicoes` escreve os mesmos arquivos JSONL e manifestos por `ano/mês`, e acrescenta **checkpoint por SHA-256** e escrita atômica. Meses concluídos e verificados são ignorados em reexecuções. Uma página cheia com IDs repetidos ou o esgotamento do limite de páginas interrompem a coleta **sem declarar cobertura completa**. Ementa é registrada como **ementa**, não como texto integral. Não se deve confundir essas proposições com pronunciamentos da Câmara.
+
+O PR #5 foi substituído por esta integração; seus scripts independentes não devem ser executados em paralelo com o pipeline multinível.
 
 ### Coletas históricas específicas
 
