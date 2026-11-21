@@ -132,7 +132,42 @@ artefatos de Actions têm prazo de retenção. Falha de acesso nunca significa
 zero discurso. Uma gravação e um PDF do mesmo evento não são tratados como
 intervenções diferentes; a conciliação de sessões do PR #10 entra depois.
 
-## 4. Próximas implementações
+## 4. Falhas de rede no GitHub Actions (21/11/2026)
+
+A tentativa de sondagem de um pronunciamento oficial da ALMG retornou
+`URLError: <urlopen error [Errno 101] Network is unreachable>` no runner
+do GitHub Actions. A URL continua identificada como página oficial; a
+falha é de **conectividade da execução**, não comprova ausência de
+pronunciamento nem erro do texto na fonte.
+
+O workflow passa a distinguir **duas verificações independentes**:
+- `validar-parsers-e-cobertura`: testes offline e matriz das 53 casas ×
+  7 anos; obrigatória e sem acesso à rede.
+- `sondagem-externa-almg`: tentativa de consultar a página da ALMG com
+  timeout curto, seguida de diagnóstico auditável. Se a rede estiver
+  inacessível, o job emite aviso explícito, registra **zero documentos
+  extraídos** e **não aprova a coleta externa**.
+
+O coletor distingue `rede_indisponivel` de `extracao_ou_fonte` no
+`auditoria_documentos.jsonl`. O programa retorna exit code **3** quando
+todas as tentativas falham por rede, **2** para outros erros e **0**
+quando a lista fornecida foi processada sem falhas. A distinção é de
+**diagnóstico**, nunca de cobertura.
+
+Exemplo de sondagem sem múltiplos timeouts:
+
+~~~bash
+python scripts/coletar_registros_escritos.py \
+  --entrada config/amostra_documentos_escritos.jsonl --limite 1 \
+  --tentativas 1 --timeout 15 --saida data/registros_escritos_piloto
+~~~
+
+Para concluir a validação real, é necessário executar o coletor em um
+ambiente com conectividade ao portal e conferir o manifesto com
+`documentos_extraidos=1`, o HTML bruto, o texto e o SHA-256. Um check
+verde nos **testes offline** não é prova de extração real.
+
+## 5. Próximas implementações
 
 O PR #12 catalogará as gravações; o PR #13 cuidará de ASR e diarização de
 lacunas. Os PRs #15 e #16 auditarão e adaptarão os índices HTML/PDF de todas
