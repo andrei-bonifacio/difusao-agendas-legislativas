@@ -4,6 +4,11 @@ Pesquisa aplicada de **processamento de linguagem natural (PLN), Ciência Polít
 
 **Escopo temático:** saúde; educação; segurança pública; tributação; políticas sociais; pautas morais e de costumes. **Não** há indicadores econômicos como resultados do projeto.
 
+**Universo nacional obrigatório:** 26 assembleias legislativas estaduais + Câmara Legislativa do Distrito Federal + câmaras municipais das 26 capitais estaduais + Câmara dos Deputados + Senado = **55 casas**. Brasília não tem câmara municipal: a CLDF exerce competências distritais de natureza estadual e municipal. Inventariar uma instituição **não** significa coletar suas sessões.
+
+**Dupla validação escrita/audiovisual:** identificar sessões e intervenções registradas em mais de uma fonte e mantê-las vinculadas sem contagem duplicada. Correspondências prováveis e gravações sem vinculação confirmada **não** entram como falas adicionais. A infraestrutura inicial está documentada em [Plano nacional e dupla validação](docs/plano_nacional_dupla_validacao.md), com sequência proposta de PRs #10–#21.
+
+
 > **Estado do projeto (20/11/2026): em desenvolvimento, com cobertura ainda parcial.** O [PR #6](https://github.com/andrei-bonifacio/difusao-agendas-legislativas/pull/6) já foi incorporado à `main`; esta etapa acrescenta a coleta oficial de proposições federais sem criar outro pipeline. O projeto **não concluiu** a coleta de todas as casas, não validou modelos supervisionados de sentimento/posicionamento e **não identificou causalmente** efeitos dos discursos sobre leis ou programas. Não confundir os resultados do piloto RS/2024 com os resultados da pesquisa multinível.
 
 ## 1. Pergunta de pesquisa
@@ -62,7 +67,7 @@ Os dados das diferentes casas **não são homogêneos**: uma transcrição integ
 ~~~bash
 git clone https://github.com/andrei-bonifacio/difusao-agendas-legislativas.git
 cd difusao-agendas-legislativas
-git switch fix/integrar-proposicoes-camara-pipeline
+git switch main
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ~~~
@@ -160,6 +165,16 @@ Os arquivos brutos, grandes corpus e artefatos de análise **não são versionad
 - O relatório deve preservar **inclusive resultados sem significância**, intervalos que cruzam zero e diagnósticos desfavoráveis.
 
 O método e seus trade-offs estão registrados em [ADR 0001 — Arquitetura, rastreabilidade e relato integral](docs/adr/0001-arquitetura-rastreabilidade-e-relato-integral.md).
+
+## Plano nacional e rastreabilidade
+
+A partir do PR #10, o universo dos 53 legislativos subnacionais está inventariado em `config/instituicoes_nacionais.json`. O script `scripts/auditar_dupla_validacao.py` gera o catálogo e concilia arquivos locais de sessões e intervenções. **Ele não faz download de vídeos, não transcreve sessões e não confirma cobertura dos 53 legislativos.**
+
+~~~bash
+python scripts/auditar_dupla_validacao.py --saida resultados/auditoria_nacional
+~~~
+
+Veja o [roteiro completo e esquema de dupla validação](docs/plano_nacional_dupla_validacao.md).
 
 ## 8. Próximos passos
 
