@@ -1,0 +1,52 @@
+name: Auditoria nacional e dupla validação
+
+on:
+  pull_request:
+    paths:
+      - 'config/instituicoes_nacionais.json'
+      - 'src/legis/validacao_dupla.py'
+      - 'scripts/auditar_dupla_validacao.py'
+      - 'tests/test_validacao_dupla.py'
+      - '.github/workflows/auditoria-nacional.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar-estrutura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -e .
+      - name: Validar inventário e regras de deduplicação
+        run: python -m unittest discover -s tests -p 'test_validacao_dupla.py' -v
+      - name: Exportar inventário sem simular coleta
+        run: python scripts/auditar_dupla_validacao.py --saida resultados/auditoria_nacional
+      - name: Conferir 53 casas e ausência de falsas observações
+        run: |
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          pasta=Path('resultados/auditoria_nacional')
+          x=json.loads((pasta/'resumo.json').read_text(encoding='utf-8'))
+          linhas=list(csv.DictReader((pasta/'inventario_53_casas.csv').open(encoding='utf-8-sig')))
+          assert len(linhas)==53, len(linhas)
+          assert x['instituicoes_no_universo']==53
+          assert x['casas_estaduais']==26
+          assert x['casa_distrital']==1
+          assert x['camaras_capitais']==26
+          assert x['fontes_recebidas']==0
+          assert x['intervencoes_analiticas_conciliadas']==0
+          print('AUDITORIA_NACIONAL', x)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventario-53-casas
+          path: resultados/auditoria_nacional
+          retention-days: 30
