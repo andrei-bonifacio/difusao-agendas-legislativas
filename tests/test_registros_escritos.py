@@ -132,6 +132,12 @@ class TestEscritos(unittest.TestCase):
             self.assertEqual(len(cliente.chamadas), 1)
             docs = (pasta / "documentos_escritos.jsonl").read_text(encoding="utf-8")
             self.assertEqual(len(docs.splitlines()), 1)
+            fontes = [json.loads(x) for x in
+                      (pasta / "fontes_para_pareamento.jsonl").read_text(
+                          encoding="utf-8").splitlines()]
+            self.assertEqual(len(fontes), 1)
+            self.assertEqual(fontes[0]["casa_id"], "almg")
+            self.assertIsNone(fontes[0]["data_sessao"])
             with (pasta / "cobertura_53_casas_2019_2025.csv").open(
                 encoding="utf-8-sig", newline=""
             ) as fp:
