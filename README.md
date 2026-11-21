@@ -176,6 +176,25 @@ python scripts/auditar_dupla_validacao.py --saida resultados/auditoria_nacional
 
 Veja o [roteiro completo e esquema de dupla validação](docs/plano_nacional_dupla_validacao.md).
 
+## Extração oficial escrita — PR #11
+
+O módulo `src/legis/registros_escritos.py` implementa extração de
+pronunciamentos HTML da ALMG, documentos HTML com seletores auditados e
+PDFs oficiais. O coletor `scripts/coletar_registros_escritos.py` conserva
+os documentos originais, gera manifestos por URL e uma matriz de 53
+casas × 7 anos, **sem atribuir cobertura de ano completo a uma amostra**.
+O texto é tratado como documento-fonte; a segmentação de intervenções,
+revisão de apartes e comparação com vídeo ficam para etapas futuras.
+
+~~~bash
+python scripts/coletar_registros_escritos.py --entrada config/amostra_documentos_escritos.jsonl --limite 1 --saida data/registros_escritos_piloto
+~~~
+
+Veja os limites e detalhes de fontes em [Extração de registros escritos](docs/extração_registros_escritos.md).
+O escopo nacional de 55 casas continua obrigatório, mas somente os
+domínios de ALMG, ALESP e CMSP estão inicialmente identificados; isso
+**não** significa coleta dessas três séries históricas por completo.
+
 ## 8. Próximos passos
 
 1. Completar e auditar a cobertura histórica federal e expandir a estadual/municipal, sem mesclar fontes incompatíveis.
