@@ -113,6 +113,23 @@ class TestColetaCamara(unittest.TestCase):
         self.assertEqual(len(auditoria), 2)
         self.assertEqual({c.split("/")[2] for c in chamadas}, {"1", "2"})
 
+    def test_discursos_no_mesmo_evento_e_horario_nao_colidem(self):
+        def fake(caminho, parametros):
+            return {"dados": [
+                {"dataHoraInicio": "2025-03-05T10:00:00", "idEvento": 7,
+                 "idDiscurso": 11, "sumario": "Ordem"},
+                {"dataHoraInicio": "2025-03-05T10:00:00", "idEvento": 7,
+                 "idDiscurso": 12, "sumario": "Ordem"},
+            ]}
+
+        registros, auditoria = coletar_deputados(
+            [deputado(1)], INICIO, FIM, requisitar=fake,
+        )
+        self.assertEqual(len(registros), 2)
+        self.assertEqual(len({r["id_registro"] for r in registros}), 2)
+        self.assertEqual({r["id_externo"] for r in registros}, {"11", "12"})
+        self.assertEqual(auditoria[0]["discursos"], 2)
+
     def test_ordem_deterministica_por_data_e_id(self):
         def fake(caminho, parametros):
             return {"dados": [discurso(2, dia=9), discurso(1, dia=2)]}

@@ -104,6 +104,7 @@ def auditar_deputado(
             for item in itens:
                 registro = normalizar_camara({
                     "id_parlamentar": deputado_id,
+                    "idDiscurso": item.get("idDiscurso") or item.get("id"),
                     "data_hora": item.get("dataHoraInicio"),
                     "tipo_discurso": item.get("tipoDiscurso"),
                     "sumario": item.get("sumario"),

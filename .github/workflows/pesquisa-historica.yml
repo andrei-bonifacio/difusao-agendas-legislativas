@@ -89,8 +89,15 @@ jobs:
           if-no-files-found: warn
 
   camara-2019-2025:
+    # Um ano por job: a coleta completa de 2019-2025 não cabe no limite de 6 h
+    # de uma única execução. Dois jobs por vez respeitam a API.
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        ano: [2019, 2020, 2021, 2022, 2023, 2024, 2025]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -98,11 +105,14 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install -e . pandas pyarrow
       - name: Coletar a Câmara mês a mês com auditoria por deputado
-        run: python scripts/coletar_camara_historica.py --inicio 2019-01 --fim 2025-12 --falhar-se-incompleto
+        run: >-
+          python scripts/coletar_camara_historica.py
+          --inicio ${{ matrix.ano }}-01 --fim ${{ matrix.ano }}-12
+          --falhar-se-incompleto
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: historico-camara
+          name: historico-camara-${{ matrix.ano }}
           path: data/multinivel/
           retention-days: 90
           if-no-files-found: warn
