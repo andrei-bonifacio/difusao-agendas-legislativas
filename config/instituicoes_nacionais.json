@@ -1,0 +1,862 @@
+{
+  "versao": 1,
+  "gerado_em": "2026-11-20",
+  "periodo_alvo": "2019-2025",
+  "universo": {
+    "estaduais": 26,
+    "distrital": 1,
+    "camaras_capitais": 26,
+    "total": 53
+  },
+  "nota": "Inventário de instituições, não dados coletados. URLs nulas indicam fonte ainda não auditada; fonte identificada não significa extração realizada.",
+  "instituicoes": [
+    {
+      "id": "al_ac",
+      "nome": "Assembleia Legislativa do Acre",
+      "esfera": "estadual",
+      "uf": "AC",
+      "capital": "Rio Branco",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_ac",
+      "nome": "Câmara Municipal de Rio Branco",
+      "esfera": "municipal_capital",
+      "uf": "AC",
+      "capital": "Rio Branco",
+      "municipio": "Rio Branco",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_al",
+      "nome": "Assembleia Legislativa de Alagoas",
+      "esfera": "estadual",
+      "uf": "AL",
+      "capital": "Maceió",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_al",
+      "nome": "Câmara Municipal de Maceió",
+      "esfera": "municipal_capital",
+      "uf": "AL",
+      "capital": "Maceió",
+      "municipio": "Maceió",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_am",
+      "nome": "Assembleia Legislativa do Amazonas",
+      "esfera": "estadual",
+      "uf": "AM",
+      "capital": "Manaus",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_am",
+      "nome": "Câmara Municipal de Manaus",
+      "esfera": "municipal_capital",
+      "uf": "AM",
+      "capital": "Manaus",
+      "municipio": "Manaus",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_ap",
+      "nome": "Assembleia Legislativa do Amapá",
+      "esfera": "estadual",
+      "uf": "AP",
+      "capital": "Macapá",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_ap",
+      "nome": "Câmara Municipal de Macapá",
+      "esfera": "municipal_capital",
+      "uf": "AP",
+      "capital": "Macapá",
+      "municipio": "Macapá",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_ba",
+      "nome": "Assembleia Legislativa da Bahia",
+      "esfera": "estadual",
+      "uf": "BA",
+      "capital": "Salvador",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_ba",
+      "nome": "Câmara Municipal de Salvador",
+      "esfera": "municipal_capital",
+      "uf": "BA",
+      "capital": "Salvador",
+      "municipio": "Salvador",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_ce",
+      "nome": "Assembleia Legislativa do Ceará",
+      "esfera": "estadual",
+      "uf": "CE",
+      "capital": "Fortaleza",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_ce",
+      "nome": "Câmara Municipal de Fortaleza",
+      "esfera": "municipal_capital",
+      "uf": "CE",
+      "capital": "Fortaleza",
+      "municipio": "Fortaleza",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cldf",
+      "nome": "Câmara Legislativa do Distrito Federal",
+      "esfera": "distrital",
+      "uf": "DF",
+      "capital": "Brasília",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": "https://www.cl.df.gov.br/",
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": "Exerce competências estaduais e municipais; Brasília não possui Câmara Municipal."
+    },
+    {
+      "id": "al_es",
+      "nome": "Assembleia Legislativa do Espírito Santo",
+      "esfera": "estadual",
+      "uf": "ES",
+      "capital": "Vitória",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_es",
+      "nome": "Câmara Municipal de Vitória",
+      "esfera": "municipal_capital",
+      "uf": "ES",
+      "capital": "Vitória",
+      "municipio": "Vitória",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_go",
+      "nome": "Assembleia Legislativa de Goiás",
+      "esfera": "estadual",
+      "uf": "GO",
+      "capital": "Goiânia",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_go",
+      "nome": "Câmara Municipal de Goiânia",
+      "esfera": "municipal_capital",
+      "uf": "GO",
+      "capital": "Goiânia",
+      "municipio": "Goiânia",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_ma",
+      "nome": "Assembleia Legislativa do Maranhão",
+      "esfera": "estadual",
+      "uf": "MA",
+      "capital": "São Luís",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_ma",
+      "nome": "Câmara Municipal de São Luís",
+      "esfera": "municipal_capital",
+      "uf": "MA",
+      "capital": "São Luís",
+      "municipio": "São Luís",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "almg",
+      "nome": "Assembleia Legislativa de Minas Gerais",
+      "esfera": "estadual",
+      "uf": "MG",
+      "capital": "Belo Horizonte",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": "https://dadosabertos.almg.gov.br/documentacao/index",
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": "Coletados resumos de pronunciamentos em execução histórica anterior, não transcrições integrais."
+    },
+    {
+      "id": "cm_mg",
+      "nome": "Câmara Municipal de Belo Horizonte",
+      "esfera": "municipal_capital",
+      "uf": "MG",
+      "capital": "Belo Horizonte",
+      "municipio": "Belo Horizonte",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_ms",
+      "nome": "Assembleia Legislativa de Mato Grosso do Sul",
+      "esfera": "estadual",
+      "uf": "MS",
+      "capital": "Campo Grande",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_ms",
+      "nome": "Câmara Municipal de Campo Grande",
+      "esfera": "municipal_capital",
+      "uf": "MS",
+      "capital": "Campo Grande",
+      "municipio": "Campo Grande",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_mt",
+      "nome": "Assembleia Legislativa de Mato Grosso",
+      "esfera": "estadual",
+      "uf": "MT",
+      "capital": "Cuiabá",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_mt",
+      "nome": "Câmara Municipal de Cuiabá",
+      "esfera": "municipal_capital",
+      "uf": "MT",
+      "capital": "Cuiabá",
+      "municipio": "Cuiabá",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_pa",
+      "nome": "Assembleia Legislativa do Pará",
+      "esfera": "estadual",
+      "uf": "PA",
+      "capital": "Belém",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_pa",
+      "nome": "Câmara Municipal de Belém",
+      "esfera": "municipal_capital",
+      "uf": "PA",
+      "capital": "Belém",
+      "municipio": "Belém",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_pb",
+      "nome": "Assembleia Legislativa da Paraíba",
+      "esfera": "estadual",
+      "uf": "PB",
+      "capital": "João Pessoa",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_pb",
+      "nome": "Câmara Municipal de João Pessoa",
+      "esfera": "municipal_capital",
+      "uf": "PB",
+      "capital": "João Pessoa",
+      "municipio": "João Pessoa",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_pe",
+      "nome": "Assembleia Legislativa de Pernambuco",
+      "esfera": "estadual",
+      "uf": "PE",
+      "capital": "Recife",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_pe",
+      "nome": "Câmara Municipal de Recife",
+      "esfera": "municipal_capital",
+      "uf": "PE",
+      "capital": "Recife",
+      "municipio": "Recife",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_pi",
+      "nome": "Assembleia Legislativa do Piauí",
+      "esfera": "estadual",
+      "uf": "PI",
+      "capital": "Teresina",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_pi",
+      "nome": "Câmara Municipal de Teresina",
+      "esfera": "municipal_capital",
+      "uf": "PI",
+      "capital": "Teresina",
+      "municipio": "Teresina",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_pr",
+      "nome": "Assembleia Legislativa do Paraná",
+      "esfera": "estadual",
+      "uf": "PR",
+      "capital": "Curitiba",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_pr",
+      "nome": "Câmara Municipal de Curitiba",
+      "esfera": "municipal_capital",
+      "uf": "PR",
+      "capital": "Curitiba",
+      "municipio": "Curitiba",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_rj",
+      "nome": "Assembleia Legislativa do Rio de Janeiro",
+      "esfera": "estadual",
+      "uf": "RJ",
+      "capital": "Rio de Janeiro",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_rj",
+      "nome": "Câmara Municipal de Rio de Janeiro",
+      "esfera": "municipal_capital",
+      "uf": "RJ",
+      "capital": "Rio de Janeiro",
+      "municipio": "Rio de Janeiro",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_rn",
+      "nome": "Assembleia Legislativa do Rio Grande do Norte",
+      "esfera": "estadual",
+      "uf": "RN",
+      "capital": "Natal",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_rn",
+      "nome": "Câmara Municipal de Natal",
+      "esfera": "municipal_capital",
+      "uf": "RN",
+      "capital": "Natal",
+      "municipio": "Natal",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_ro",
+      "nome": "Assembleia Legislativa de Rondônia",
+      "esfera": "estadual",
+      "uf": "RO",
+      "capital": "Porto Velho",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_ro",
+      "nome": "Câmara Municipal de Porto Velho",
+      "esfera": "municipal_capital",
+      "uf": "RO",
+      "capital": "Porto Velho",
+      "municipio": "Porto Velho",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_rr",
+      "nome": "Assembleia Legislativa de Roraima",
+      "esfera": "estadual",
+      "uf": "RR",
+      "capital": "Boa Vista",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_rr",
+      "nome": "Câmara Municipal de Boa Vista",
+      "esfera": "municipal_capital",
+      "uf": "RR",
+      "capital": "Boa Vista",
+      "municipio": "Boa Vista",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_rs",
+      "nome": "Assembleia Legislativa do Rio Grande do Sul",
+      "esfera": "estadual",
+      "uf": "RS",
+      "capital": "Porto Alegre",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_rs",
+      "nome": "Câmara Municipal de Porto Alegre",
+      "esfera": "municipal_capital",
+      "uf": "RS",
+      "capital": "Porto Alegre",
+      "municipio": "Porto Alegre",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_sc",
+      "nome": "Assembleia Legislativa de Santa Catarina",
+      "esfera": "estadual",
+      "uf": "SC",
+      "capital": "Florianópolis",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_sc",
+      "nome": "Câmara Municipal de Florianópolis",
+      "esfera": "municipal_capital",
+      "uf": "SC",
+      "capital": "Florianópolis",
+      "municipio": "Florianópolis",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "al_se",
+      "nome": "Assembleia Legislativa de Sergipe",
+      "esfera": "estadual",
+      "uf": "SE",
+      "capital": "Aracaju",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_se",
+      "nome": "Câmara Municipal de Aracaju",
+      "esfera": "municipal_capital",
+      "uf": "SE",
+      "capital": "Aracaju",
+      "municipio": "Aracaju",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "alesp",
+      "nome": "Assembleia Legislativa do Estado de São Paulo",
+      "esfera": "estadual",
+      "uf": "SP",
+      "capital": "São Paulo",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": "https://transparencia.al.sp.gov.br/atividade-parlamentar/atuacao-parlamentar/sessoes-plenarias",
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cmsp",
+      "nome": "Câmara Municipal de São Paulo",
+      "esfera": "municipal_capital",
+      "uf": "SP",
+      "capital": "São Paulo",
+      "municipio": "São Paulo",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": "https://www5.camara.sp.gov.br/atividade-legislativa/registro-parlamentar/",
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": "Proposições normativas obtidas previamente; registro taquigráfico identificado, não coletado integralmente."
+    },
+    {
+      "id": "al_to",
+      "nome": "Assembleia Legislativa do Tocantins",
+      "esfera": "estadual",
+      "uf": "TO",
+      "capital": "Palmas",
+      "municipio": null,
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    },
+    {
+      "id": "cm_to",
+      "nome": "Câmara Municipal de Palmas",
+      "esfera": "municipal_capital",
+      "uf": "TO",
+      "capital": "Palmas",
+      "municipio": "Palmas",
+      "periodo_alvo": {
+        "inicio": "2019-01-01",
+        "fim": "2025-12-31"
+      },
+      "fonte_escrita_url": null,
+      "fonte_audiovisual_url": null,
+      "situacao_cobertura": "nao_auditada",
+      "observacao": null
+    }
+  ]
+}
