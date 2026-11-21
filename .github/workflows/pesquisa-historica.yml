@@ -156,9 +156,8 @@ jobs:
 
   arquivo-resistente:
     needs: [senate-2019-2023, almg-2019-2025, cmsp-2019-2025, almg-proposicoes-2019-2025, camara-2019-2025]
-    if: always()
+    if: always() && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
