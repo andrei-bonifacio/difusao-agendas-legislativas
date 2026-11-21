@@ -36,7 +36,7 @@ significa indisponibilidade documental, apenas fonte ainda não habilitada.
 
 ## 2. Política de origem e qualidade
 
-- \`config/fontes_escritas_nacionais.json\` acompanha as **53 casas**.
+- `config/fontes_escritas_nacionais.json` acompanha as **53 casas**.
   Domínios precisam de identificação institucional explícita para permitir
   extração; um domínio não auditado provoca erro e não importa qualquer dado.
 - URLs devem ser HTTPS, com caminho documental válido. Não basta fornecer a
@@ -45,7 +45,7 @@ significa indisponibilidade documental, apenas fonte ainda não habilitada.
   interrompe antes do rodapé. Se não for possível localizar o marcador
   ou o corpo, o script sinaliza erro, sem recorrer ao resumo.
 - Outros documentos HTML exigem **seletor CSS específico** previamente
-  inspecionado, nunca a seleção genérica do \`body\` ou \`main\`.
+  inspecionado, nunca a seleção genérica do `body` ou `main`.
 - PDFs são extraídos com pypdf, preservando a edição bruta. PDF digitalizado
   sem texto é sinalizado como necessitando OCR; **não** se inventa transcrição.
 - O documento gerado é sempre um **registro fonte**, e não uma observação
@@ -120,11 +120,12 @@ independente, nenhum mês recebe status de completo.
 
 | Arquivo | Interpretação |
 | --- | --- |
-| \`documentos_escritos.jsonl\` | Metadados + texto com origem e método |
-| \`brutos/<sha256>.html/.pdf\` | Conteúdo original, sem perda por limpeza |
-| \`auditoria_documentos.jsonl\` | Sucesso ou erro **por URL** |
-| \`cobertura_53_casas_2019_2025.csv\` | Todas as 371 células casa–ano; amostra ≠ ano completo |
-| \`resumo.json\` | Totais de documentos efetivos, erros e **zero falas individualizadas** nesta etapa |
+| `documentos_escritos.jsonl` | Metadados + texto com origem e método |
+| `fontes_para_pareamento.jsonl` | Catálogo escrito para pareamento de sessões do PR #10; datas não verificadas ficam vazias |
+| `brutos/<sha256>.html/.pdf` | Conteúdo original, sem perda por limpeza |
+| `auditoria_documentos.jsonl` | Sucesso ou erro **por URL** |
+| `cobertura_53_casas_2019_2025.csv` | Todas as 371 células casa–ano; amostra ≠ ano completo |
+| `resumo.json` | Totais de documentos efetivos, erros e **zero falas individualizadas** nesta etapa |
 
 Os arquivos brutos devem ter armazenamento persistente fora do GitHub, pois
 artefatos de Actions têm prazo de retenção. Falha de acesso nunca significa
