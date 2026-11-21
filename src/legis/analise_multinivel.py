@@ -44,18 +44,8 @@ EIXOS = {
     ),
 }
 
-# Direções separadas para não misturar fenômenos institucionais.
-ESTUDOS = [
-    ("camara_deputados", "senado", "atencao_discursiva"),
-    ("senado", "camara_deputados", "atencao_discursiva"),
-    ("camara_deputados", "almg", "atencao_em_resumos_almg"),
-    ("senado", "almg", "atencao_em_resumos_almg"),
-    ("camara_deputados", "almg_proposicoes", "projetos_apresentados_almg"),
-    ("senado", "almg_proposicoes", "projetos_apresentados_almg"),
-    ("almg", "almg_proposicoes", "resumos_e_projetos_mesma_casa"),
-    ("camara_deputados", "cmsp", "apresentacao_de_projetos"),
-    ("senado", "cmsp", "apresentacao_de_projetos"),
-]
+# As relações temporais são derivadas em legis.especificacoes. Este módulo
+# importa os descritores dentro de executar_matriz para evitar ciclo de import.
 LAGS = (0, 1, 2, 3)
 MODELOS = ("tendencia_sazonal_hac", "primeira_diferenca_hac")
 
@@ -155,13 +145,13 @@ def construir_series(registros: pd.DataFrame, cobertura: pd.DataFrame) -> pd.Dat
         return pd.DataFrame()
     # Série apenas para fontes com cobertura identificada como completa.
     # Câmara amostral e Senado sem texto integral NÃO são denominadores comparáveis.
+    camara_completa = cobertura.cobertura_camara.isin(("completa", "toda_lista_57_ou_56"))
     validas = cobertura[
         (cobertura.status == "ok") &
         (
             (cobertura.fonte == "almg") |
-            (cobertura.fonte == "almg_proposicoes") |
             ((cobertura.fonte == "senado") & (cobertura.texto_senado == True)) |
-            ((cobertura.fonte == "camara") & (cobertura.cobertura_camara == "toda_lista_57_ou_56")) |
+            ((cobertura.fonte == "camara") & camara_completa) |
             (cobertura.fonte == "cmsp_projetos")
         )
     ].copy()
@@ -199,7 +189,7 @@ def _resultado_vazio(causa: str) -> dict:
 def estimar(serie: pd.DataFrame, origem: str, destino: str,
             eixo: str, lag: int, modelo: str) -> dict:
     if serie.empty:
-        return _resultado_vazio("Sem série temporal de cobertura validada")
+        return _resultado_vazio("Insumo ausente")
     s = serie[serie.eixo == eixo]
     a = s[s.casa == origem].set_index("mes")["proporcao_eixo"].sort_index()
     b = s[s.casa == destino].set_index("mes")["proporcao_eixo"].sort_index()
@@ -246,23 +236,22 @@ def estimar(serie: pd.DataFrame, origem: str, destino: str,
                     ic95_superior=float(ci.iloc[1]),
                     n_observacoes=int(ajuste.nobs),
                     r_quadrado=float(ajuste.rsquared))
-    except (ValueError, np.linalg.LinAlgError, ZeroDivisionError) as exc:
-        return _resultado_vazio("Erro de estimação: " + str(exc))
+    except Exception as exc:  # uma especificação com falha não derruba a grade
+        return _resultado_vazio(
+            f"Erro de estimação ({type(exc).__name__}): {str(exc).replace(chr(10), ' ')}"
+        )
 
 
 def executar_matriz(serie: pd.DataFrame) -> pd.DataFrame:
+    """Uma linha por especificação temporal, inclusive as não estimáveis."""
+    from legis.especificacoes import especificacoes_temporais
+
     saida = []
-    for origem, destino, desfecho in ESTUDOS:
-        for eixo in EIXOS:
-            for lag in LAGS:
-                for modelo in MODELOS:
-                    row = {
-                        "origem": origem, "destino": destino,
-                        "desfecho": desfecho, "eixo": eixo,
-                        "defasagem_meses": lag, "modelo": modelo,
-                    }
-                    row.update(estimar(serie, origem, destino, eixo, lag, modelo))
-                    saida.append(row)
+    for spec in especificacoes_temporais():
+        row = {"bloco": "temporal", **spec}
+        row.update(estimar(serie, spec["origem"], spec["destino"],
+                           spec["eixo"], spec["defasagem_meses"], spec["modelo"]))
+        saida.append(row)
     df = pd.DataFrame(saida)
     df["q_bh"] = np.nan
     estimados = df[df.status == "estimado"].index
