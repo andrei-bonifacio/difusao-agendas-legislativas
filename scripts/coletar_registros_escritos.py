@@ -121,6 +121,15 @@ def executar(fontes: list[dict], saida: Path, cliente: ClienteHTTP) -> dict:
         print("DOCUMENTO", casa, data, evento["status"], url, flush=True)
 
     gravar_jsonl(saida / "documentos_escritos.jsonl", registros)
+    # Catálogo compatível com o pareamento de sessões do PR10. Sem data/número
+    # de sessão verificados, a fonte não será pareada automaticamente.
+    gravar_jsonl(saida / "fontes_para_pareamento.jsonl", [{
+        chave: r.get(chave) for chave in (
+            "id_fonte", "casa_id", "modalidade", "url_fonte",
+            "id_sessao", "data_sessao", "tipo_sessao", "numero_sessao",
+            "legislatura",
+        )
+    } for r in registros])
     gravar_jsonl(saida / "auditoria_documentos.jsonl", eventos)
     cobertura_nacional(casas, eventos, saida)
     auditoria = auditar_fontes_documentais(
