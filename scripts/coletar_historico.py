@@ -45,13 +45,17 @@ def paginas_camara(cliente, inicio, fim, itens=100):
         dados = resposta.get("dados")
         if not isinstance(dados, list):
             raise ValueError(f"Resposta inválida: {url} {inicio} {fim} página {pagina}")
+        novos_na_pagina = 0
         for item in dados:
             ident = item.get("id")
             if ident is None:
                 raise ValueError("Proposição sem ID")
             if ident not in vistos:
                 vistos.add(ident)
+                novos_na_pagina += 1
                 yield item
+        if len(dados) == itens and novos_na_pagina == 0:
+            raise ValueError("Câmara: página cheia sem novos IDs; paginação repetida/inconsistente")
         if len(dados) < itens:
             break
         pagina += 1
