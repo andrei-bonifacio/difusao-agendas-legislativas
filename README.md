@@ -67,7 +67,7 @@ Os dados das diferentes casas **não são homogêneos**: uma transcrição integ
 ~~~bash
 git clone https://github.com/andrei-bonifacio/difusao-agendas-legislativas.git
 cd difusao-agendas-legislativas
-git switch fix/integrar-proposicoes-camara-pipeline
+git switch main
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ~~~
