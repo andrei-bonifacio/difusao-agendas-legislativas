@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/legis/corpus_multinivel.py'
       - 'scripts/coleta_multinivel.py'
+      - 'scripts/coletar_serie_historica.py'
+      - 'tests/test_proposicoes_camara.py'
       - '.github/workflows/auditar-fontes-multinivel.yml'
   workflow_dispatch:
 
@@ -27,6 +29,9 @@ jobs:
         run: |
           python scripts/coleta_multinivel.py --ano 2025 --mes 3 --fontes almg cmsp_projetos --max-deputados 0 --intervalo 1.2 --saida data/sondagem
           python scripts/coleta_multinivel.py --ano 2025 --mes 3 --fontes senado camara --max-deputados 4 --intervalo 1.2 --saida data/sondagem
+      - name: Validar API real de proposições da Câmara em um único mês
+        run: |
+          python scripts/coleta_multinivel.py --ano 2025 --mes 1 --fontes camara_proposicoes --max-paginas-proposicoes 50 --intervalo 1.2 --saida data/sondagem --falhar-se-incompleto
       - name: Criar relatório de auditoria das fontes
         run: |
           python - <<'PY'
