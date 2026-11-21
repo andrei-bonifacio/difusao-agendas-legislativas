@@ -10,9 +10,13 @@ from urllib.parse import urlencode
 
 
 class ClienteHTTP:
-    def __init__(self, intervalo: float = 1.2, tentativas: int = 3):
+    def __init__(self, intervalo: float = 1.2, tentativas: int = 3,
+                 timeout: float = 45):
         self.intervalo = max(float(intervalo), 0)
         self.tentativas = max(int(tentativas), 1)
+        if not 0 < float(timeout) <= 120:
+            raise ValueError("timeout deve estar entre 0 e 120 segundos")
+        self.timeout = float(timeout)
         self._ultimo_acesso: float | None = None
 
     def obter(self, url: str, parametros: dict | None = None, accept: str = "application/json") -> bytes:
@@ -25,7 +29,7 @@ class ClienteHTTP:
                     time.sleep(espera)
             req = Request(url, headers={"Accept": accept, "User-Agent": "PesquisaAgendasLegislativas/0.2 (academic research)"})
             try:
-                with urlopen(req, timeout=45) as resposta:
+                with urlopen(req, timeout=self.timeout) as resposta:
                     return resposta.read()
             except HTTPError as erro:
                 if erro.code not in (429, 500, 502, 503, 504) or tentativa == self.tentativas - 1:
