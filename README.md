@@ -21,7 +21,7 @@ O desenho separa três níveis de evidência: (i) prevalência temática e mudan
 
 | Fonte | Conteúdo implementado | Período-alvo / observações |
 | --- | --- | --- |
-| Câmara dos Deputados | API oficial; discursos por parlamentar, dados de deputados e **proposições por mês** | O coletor de proposições tem paginação, deduplicação e retomada; **corpus histórico integral de discursos da Câmara não consolidado** |
+| Câmara dos Deputados | API oficial; discursos por parlamentar com auditoria por deputado, dados de deputados e **proposições por mês** | Proposições com paginação e deduplicação; discursos com cobertura `completa`/`parcial`/`amostra`; o corpus integral depende do runner 2019–2025 |
 | Senado Federal | API oficial e importação opcional de corpus derivado com SHA-256 | Corpus derivado disponível para 2019–jan./2023; não representa todo 2019–2025 |
 | Assembleia Legislativa de Minas Gerais (ALMG) | Pesquisa oficial de pronunciamentos | Coleta mensal de **resumos/metadados**, não transcrições integrais |
 | Proposições da ALMG | Tentativa de exportação CSV anual | Fonte retornou **sem conteúdo/HTTP 204** nas auditorias; não declarar número zero de projetos |
@@ -45,10 +45,13 @@ Os dados das diferentes casas **não são homogêneos**: uma transcrição integ
 ├── src/legis/
 │   ├── coleta/                 # Clientes e conectores de APIs
 │   ├── corpus_multinivel.py    # Fontes e padronização por instituição
+│   ├── especificacoes.py       # Fonte única da grade de 630
+│   ├── analise_publicacao.py   # Promulgação municipal, logit e Cox
 │   ├── normalizacao.py
-│   └── analise_multinivel.py   # Grade de modelos associativos e classificação lexical
+│   └── analise_multinivel.py   # Relações temporais e classificação lexical
 ├── scripts/
 │   ├── coleta_multinivel.py
+│   ├── coletar_camara_historica.py
 │   ├── coletar_serie_historica.py  # inclui camara_proposicoes
 │   ├── importar_senado_2019_2023.py
 │   ├── importar_proposicoes_almg.py
@@ -88,7 +91,13 @@ Os scripts históricos podem transferir muitos dados e levar tempo; comece sempr
 python scripts/coleta_multinivel.py --ano 2025 --mes 3 --fontes senado almg camara --max-deputados 4
 ~~~
 
-Por padrão, a execução do Senado nessa rotina **não** solicita o texto integral, e o total de deputados é **amostral**. Os manifestos e os JSONL são escritos em `data/multinivel/2025/03/`.
+A fonte Câmara usa `coletar_mes_camara`: grava `camara.jsonl`,
+`camara_auditoria.json` e `manifesto.json` em `data/multinivel/2025/03/`. Cada
+deputado da legislatura recebe um registro de auditoria com status
+`ok_com_discursos`, `ok_sem_discursos` ou `erro`. O manifesto declara
+`cobertura_camara` como `completa`, `parcial` ou `amostra`; com
+`--max-deputados 4` a cobertura é `amostra`, não uma alegação de lista
+completa. A execução do Senado nessa rotina **não** solicita o texto integral.
 
 
 ### Proposições da Câmara dos Deputados (coletor integrado)
@@ -126,11 +135,24 @@ python scripts/importar_senado_2019_2023.py
 python scripts/importar_proposicoes_almg.py --inicio 2019 --fim 2025
 ~~~
 
+### Câmara dos Deputados auditada, mês a mês
+
+~~~bash
+# 2019-01 a 2025-12; para cada mês grava discursos, auditoria e manifesto
+python scripts/coletar_camara_historica.py --inicio 2019-01 --fim 2025-12 \
+    --falhar-se-incompleto
+~~~
+
+O runner percorre os meses em ordem, retoma meses já completos e reescreve
+`data/multinivel/cobertura_camara.csv` depois de cada mês. A tabela tem as
+colunas `ano,mes,esperados,com_discursos,sem_discursos,erros,discursos,textos_integrais,completo,status`.
+Um mês com falha continua no acervo; nada é apagado e nenhum erro vira zero.
+Com um acervo já baixado, `--tabela-somente` reconstrói a tabela sem consultar
+a rede.
+
 **Atenção:** coletas históricas diferentes não devem sobrescrever dados de uma mesma fonte sem reconciliação e verificação de integridade. O fluxo ainda precisa de aperfeiçoamentos para execução incremental robusta, consolidação e armazenamento durável.
 
-### Gerar a matriz analítica e o relatório integral
-
-Depois de coletar e validar os arquivos locais:
+### Gerar a grade de 630 especificações e o relatório integral
 
 ~~~bash
 python scripts/rodar_analises_multinivel.py --dados data/multinivel --saida resultados/multinivel
@@ -142,11 +164,32 @@ Arquivos produzidos:
 | --- | --- |
 | `cobertura_fontes.csv` | Cobertura e qualidade dos períodos/fonte encontrados nos manifestos |
 | `atencao_instituicoes_temas.csv` | Indicadores de atenção temática por casa e mês elegível |
-| `TODAS_AS_ESTIMATIVAS.csv` | **Todos os modelos previstos**, inclusive os não significativos ou não estimáveis |
-| `resumo.json` | Contagens de modelos estimados, não estimáveis e registros elegíveis |
-| `RELATORIO_TODOS_OS_RESULTADOS.md` | Interpretação textual por especificação |
+| `TODAS_AS_630_ESPECIFICACOES.csv` | **Todas as 630 especificações**, inclusive não significativas ou não estimáveis |
+| `MANIFESTO_REPRODUCAO.json` | sha256 de cada insumo, commit quando disponível, versões e grade declarada |
+| `resumo.json` | Contagens por bloco e por status |
+| `RELATORIO_INTEGRAL.md` | Uma seção por especificação, com o motivo das não estimáveis |
 
-A grade implementada contempla **432 tentativas de estimação** (9 relações origem–destino × 6 eixos × 4 defasagens × 2 especificações). **432 não significa 432 estimativas válidas.** Cada linha indica seu `status` e, quando aplicável, coeficiente, erro-padrão, intervalo de confiança, p-valor, q-valor de Benjamini–Hochberg, observações e motivo da não estimação.
+A grade é derivada, não escrita à mão. Quatro instituições com série própria
+(Câmara dos Deputados, Senado, ALMG e proposições da CMSP) formam 4 × 3 = 12
+pares ordenados origem-destino. O bloco temporal é 12 pares × 6 eixos × 4
+defasagens × 2 modelos = **576**. O logit é 6 eixos × 3 amostras × 2 controles
+de tipo = **36**. O Cox é 6 eixos × 3 amostras = **18**. Total: **630**. A nota
+entregue relata 192 modelos temporais estimáveis e 384 não estimáveis;
+192 + 384 = 576.
+
+**630 não significa 630 estimativas válidas.** Cada linha indica seu `status` e,
+quando aplicável, coeficiente, erro-padrão, intervalo de confiança, p-valor,
+q-valor de Benjamini–Hochberg, observações e motivo da não estimação. Com um
+diretório de dados vazio, o script ainda grava as 630 linhas com
+`status="nao_estimavel"` e `motivo="Insumo ausente"`. O comando termina com erro
+se a contagem por bloco divergir de 576/36/18.
+
+A série mensal da CMSP usa a data de apresentação de cada projeto, não a pasta
+do manifesto anual. As datas do corpus passam por `legis.datas`, que distingue
+`dd/mm/aaaa` de ISO antes de converter. Projeto sem encerramento entra no Cox
+censurado em 2025-12-31 e, no logit, conta como não promulgado até essa data.
+Ajuste sem convergência e desenho com colinearidade ficam como não estimáveis,
+com o motivo escrito.
 
 **Compromisso editorial:** nenhum modelo é eliminado por resultado não significativo, sinal inesperado ou falha de identificação. “Não estimável” **não é** “estimado como zero”. A classificação lexical atual ainda requer validação humana; as regressões são **associativas, não prova de causalidade**.
 

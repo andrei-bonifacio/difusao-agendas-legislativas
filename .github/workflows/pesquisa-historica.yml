@@ -10,8 +10,12 @@ permissions:
   contents: read
 
 jobs:
+  # A coleta histórica completa consome horas de API e só roda por acionamento
+  # manual. Em pull request, a sondagem real fica em coleta-piloto.yml e em
+  # auditar-fontes-multinivel.yml; a grade de 630 continua rodando aqui.
   senate-2019-2023:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -31,6 +35,7 @@ jobs:
 
   almg-2019-2025:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +55,7 @@ jobs:
 
   cmsp-2019-2025:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +77,7 @@ jobs:
 
   almg-proposicoes-2019-2025:
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -88,8 +95,38 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
+  camara-2019-2025:
+    # Um ano por job: a coleta completa de 2019-2025 não cabe no limite de 6 h
+    # de uma única execução. Dois jobs por vez respeitam a API.
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        ano: [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -e . pandas pyarrow
+      - name: Coletar a Câmara mês a mês com auditoria por deputado
+        run: >-
+          python scripts/coletar_camara_historica.py
+          --inicio ${{ matrix.ano }}-01 --fim ${{ matrix.ano }}-12
+          --falhar-se-incompleto
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historico-camara-${{ matrix.ano }}
+          path: data/multinivel/
+          retention-days: 90
+          if-no-files-found: warn
+
   estimativas:
-    needs: [senate-2019-2023, almg-2019-2025, cmsp-2019-2025, almg-proposicoes-2019-2025]
+    needs: [senate-2019-2023, almg-2019-2025, cmsp-2019-2025, almg-proposicoes-2019-2025, camara-2019-2025]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -101,11 +138,12 @@ jobs:
       - run: python -m pip install -e . pandas numpy statsmodels
       - name: Baixar todos os resultados brutos disponíveis
         uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: historico-*
           merge-multiple: true
           path: data/multinivel
-      - name: Rodar matriz de 432 especificações sem filtrar p-valores
+      - name: Rodar a grade de 630 especificações sem filtrar p-valores
         run: python scripts/rodar_analises_multinivel.py --dados data/multinivel --saida resultados/multinivel
       - name: Arquivar relatório integral e tabelas
         uses: actions/upload-artifact@v4
@@ -113,5 +151,33 @@ jobs:
         with:
           name: resultados-integrais-2019-2025
           path: resultados/multinivel/
-          retention-days: 30
+          retention-days: 90
+          if-no-files-found: warn
+
+  arquivo-resistente:
+    needs: [senate-2019-2023, almg-2019-2025, cmsp-2019-2025, almg-proposicoes-2019-2025, camara-2019-2025]
+    if: always() && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Baixar todos os históricos parciais, mesmo após falhas
+        uses: actions/download-artifact@v4
+        with:
+          pattern: historico-*
+          merge-multiple: true
+          path: data/multinivel
+      - name: Reconstruir a tabela de cobertura dos sete anos
+        run: >-
+          python scripts/coletar_camara_historica.py
+          --inicio 2019-01 --fim 2025-12 --tabela-somente
+      - name: Arquivar o acervo histórico consolidado por 90 dias
+        uses: actions/upload-artifact@v4
+        with:
+          name: historico-2019-2025-completo
+          path: data/multinivel/
+          retention-days: 90
           if-no-files-found: warn

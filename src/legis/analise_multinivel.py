@@ -5,8 +5,6 @@ não identificadas ou fontes ausentes. Nenhuma associação é rotulada causal.
 """
 from __future__ import annotations
 
-from collections import defaultdict
-import math
 from pathlib import Path
 import json
 import re
@@ -15,6 +13,8 @@ import unicodedata
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+
+from legis.datas import mes_local
 
 EIXOS = {
     "saude": (
@@ -44,18 +44,8 @@ EIXOS = {
     ),
 }
 
-# Direções separadas para não misturar fenômenos institucionais.
-ESTUDOS = [
-    ("camara_deputados", "senado", "atencao_discursiva"),
-    ("senado", "camara_deputados", "atencao_discursiva"),
-    ("camara_deputados", "almg", "atencao_em_resumos_almg"),
-    ("senado", "almg", "atencao_em_resumos_almg"),
-    ("camara_deputados", "almg_proposicoes", "projetos_apresentados_almg"),
-    ("senado", "almg_proposicoes", "projetos_apresentados_almg"),
-    ("almg", "almg_proposicoes", "resumos_e_projetos_mesma_casa"),
-    ("camara_deputados", "cmsp", "apresentacao_de_projetos"),
-    ("senado", "cmsp", "apresentacao_de_projetos"),
-]
+# As relações temporais são derivadas em legis.especificacoes. Este módulo
+# importa os descritores dentro de executar_matriz para evitar ciclo de import.
 LAGS = (0, 1, 2, 3)
 MODELOS = ("tendencia_sazonal_hac", "primeira_diferenca_hac")
 
@@ -84,7 +74,7 @@ def preparar_registros(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Mantém separação de fala integral, resumo ALMG e projetos CMSP."""
     resumo = []
     cobertura = []
-    for manifesto_path in root.glob("[0-9][0-9][0-9][0-9]/[0-1][0-9]/manifesto*.json"):
+    for manifesto_path in sorted(root.glob("[0-9][0-9][0-9][0-9]/[0-1][0-9]/manifesto*.json")):
         manifest = json.loads(manifesto_path.read_text(encoding="utf-8"))
         periodo = manifest.get("periodo")
         for fonte, info in manifest.get("fontes", {}).items():
@@ -136,18 +126,41 @@ def preparar_registros(root: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                         texto = item.get("texto") or ""
                 if not data:
                     continue
-                dt = pd.to_datetime(data, errors="coerce", dayfirst=True, utc=True)
-                if pd.isna(dt):
+                mes = mes_local(data)
+                if mes is None:
                     continue
                 if not texto:
                     continue
                 resumo.append({
                     "id": item.get("id_registro"), "casa": casa, "fonte": fonte,
-                    "mes": dt.strftime("%Y-%m"), "tipo": tipo,
+                    "mes": mes.strftime("%Y-%m"), "tipo": tipo,
                     "qualidade": qualidade, "eixos": detectar(texto),
                     "texto_caracteres": len(texto),
                 })
-    return pd.DataFrame(resumo), pd.DataFrame(cobertura)
+    dados = pd.DataFrame(resumo)
+    if not dados.empty:
+        # O mesmo arquivo anual pode aparecer em mais de um manifesto.
+        dados = dados.drop_duplicates("id")
+    return dados, pd.DataFrame(cobertura)
+
+
+def _linhas_serie(grade: list[dict], casa: str, mes: str,
+                  registros: pd.DataFrame) -> None:
+    """Uma linha por eixo para a casa e o mês, com denominador explícito."""
+    tipo = "proposicao" if casa in ("cmsp_proposicoes", "almg_proposicoes") else "pronunciamento"
+    tmp = registros[registros.tipo == tipo]
+    denominador = len(tmp)
+    if denominador == 0:
+        # Ausência de texto elegível não é igual a ausência de discurso.
+        return
+    for eixo in EIXOS:
+        num = int(sum(eixo in valores for valores in tmp.eixos))
+        grade.append({
+            "casa": casa, "mes": mes, "eixo": eixo,
+            "total_registros": denominador, "registros_eixo": num,
+            "proporcao_eixo": num/denominador,
+            "tipo": tipo,
+        })
 
 
 def construir_series(registros: pd.DataFrame, cobertura: pd.DataFrame) -> pd.DataFrame:
@@ -155,37 +168,30 @@ def construir_series(registros: pd.DataFrame, cobertura: pd.DataFrame) -> pd.Dat
         return pd.DataFrame()
     # Série apenas para fontes com cobertura identificada como completa.
     # Câmara amostral e Senado sem texto integral NÃO são denominadores comparáveis.
+    camara_completa = cobertura.cobertura_camara.isin(("completa", "toda_lista_57_ou_56"))
     validas = cobertura[
         (cobertura.status == "ok") &
         (
             (cobertura.fonte == "almg") |
-            (cobertura.fonte == "almg_proposicoes") |
             ((cobertura.fonte == "senado") & (cobertura.texto_senado == True)) |
-            ((cobertura.fonte == "camara") & (cobertura.cobertura_camara == "toda_lista_57_ou_56")) |
+            ((cobertura.fonte == "camara") & camara_completa) |
             (cobertura.fonte == "cmsp_projetos")
         )
     ].copy()
-    grade = []
-    for _, r in validas.iterrows():
-        casa = {"camara":"camara_deputados","cmsp_projetos":"cmsp_proposicoes"}.get(r.fonte, r.fonte)
-        for eixo in EIXOS:
-            tmp = registros[(registros.casa == casa) & (registros.mes == r.mes)] if not registros.empty else pd.DataFrame()
-            if r.fonte == "cmsp_projetos" and (tmp.empty or tmp.tipo.ne("proposicao").all()):
-                # A API anual sem data explícita não gera série mensal.
-                continue
-            tipo = "proposicao" if casa in ("cmsp_proposicoes", "almg_proposicoes") else "pronunciamento"
-            tmp = tmp[tmp.tipo == tipo] if not tmp.empty else tmp
-            denominador = len(tmp)
-            if denominador == 0:
-                # Ausência de texto elegível não é igual a ausência de discurso.
-                continue
-            num = sum(eixo in x for x in tmp.eixos)
-            grade.append({
-                "casa": casa, "mes": r.mes, "eixo": eixo,
-                "total_registros": denominador, "registros_eixo": num,
-                "proporcao_eixo": num/denominador,
-                "tipo": tipo,
-            })
+    grade: list[dict] = []
+    if registros.empty:
+        return pd.DataFrame()
+    for _, r in validas[validas.fonte != "cmsp_projetos"].iterrows():
+        casa = "camara_deputados" if r.fonte == "camara" else r.fonte
+        tmp = registros[(registros.casa == casa) & (registros.mes == r.mes)]
+        if not tmp.empty:
+            _linhas_serie(grade, casa, r.mes, tmp)
+    # A CMSP é coletada por ano e cada projeto traz a data de apresentação.
+    # A série mensal usa o mês do próprio projeto, não a pasta do manifesto.
+    if bool(validas.fonte.eq("cmsp_projetos").any()):
+        base = registros[registros.casa == "cmsp_proposicoes"]
+        for mes in sorted(base.mes.unique()):
+            _linhas_serie(grade, "cmsp_proposicoes", mes, base[base.mes == mes])
     return pd.DataFrame(grade).drop_duplicates(["casa","mes","eixo"]) if grade else pd.DataFrame()
 
 
@@ -199,7 +205,7 @@ def _resultado_vazio(causa: str) -> dict:
 def estimar(serie: pd.DataFrame, origem: str, destino: str,
             eixo: str, lag: int, modelo: str) -> dict:
     if serie.empty:
-        return _resultado_vazio("Sem série temporal de cobertura validada")
+        return _resultado_vazio("Insumo ausente")
     s = serie[serie.eixo == eixo]
     a = s[s.casa == origem].set_index("mes")["proporcao_eixo"].sort_index()
     b = s[s.casa == destino].set_index("mes")["proporcao_eixo"].sort_index()
@@ -211,12 +217,15 @@ def estimar(serie: pd.DataFrame, origem: str, destino: str,
     calendario = pd.period_range(inicio, fim, freq="M").astype(str)
     quadro = pd.DataFrame(index=calendario)
     quadro["y"] = b
-    quadro["x"] = a.shift(lag).reindex(calendario)
-    # Corrigir o lag: deslocamento sobre meses do calendário, não linhas observadas.
+    # Deslocamento sobre meses do calendário, não sobre linhas observadas.
     quadro["x"] = a.reindex(calendario).shift(lag)
     quadro = quadro.dropna().copy()
-    if len(quadro) < 24:
-        return _resultado_vazio(f"Somente {len(quadro)} meses alinhados; mínimo de 24")
+    # Mínimo de 24 meses na regressão. A primeira diferença consome um mês,
+    # então exige 25 alinhados para chegar a 24 observações.
+    minimo = 25 if modelo == "primeira_diferenca_hac" else 24
+    if len(quadro) < minimo:
+        return _resultado_vazio(
+            f"Somente {len(quadro)} meses alinhados; mínimo de {minimo}")
     quadro["t"] = np.arange(len(quadro))
     quadro["mes_calendario"] = pd.PeriodIndex(quadro.index, freq="M").month
     try:
@@ -234,6 +243,8 @@ def estimar(serie: pd.DataFrame, origem: str, destino: str,
         if len(y) < 24 or float(X["x"].std()) < 1e-10:
             return _resultado_vazio("Sem graus de liberdade ou variação do preditor")
         X = sm.add_constant(X, has_constant="add").astype(float)
+        if np.linalg.matrix_rank(X.to_numpy(dtype=float)) < X.shape[1]:
+            return _resultado_vazio("Matriz de desenho com posto deficiente (colinearidade)")
         ajuste = sm.OLS(y.astype(float), X).fit(cov_type="HAC", cov_kwds={"maxlags":3})
         if "x" not in ajuste.params.index:
             return _resultado_vazio("Coeficiente não identificado")
@@ -246,23 +257,22 @@ def estimar(serie: pd.DataFrame, origem: str, destino: str,
                     ic95_superior=float(ci.iloc[1]),
                     n_observacoes=int(ajuste.nobs),
                     r_quadrado=float(ajuste.rsquared))
-    except (ValueError, np.linalg.LinAlgError, ZeroDivisionError) as exc:
-        return _resultado_vazio("Erro de estimação: " + str(exc))
+    except Exception as exc:  # uma especificação com falha não derruba a grade
+        return _resultado_vazio(
+            f"Erro de estimação ({type(exc).__name__}): {str(exc).replace(chr(10), ' ')}"
+        )
 
 
 def executar_matriz(serie: pd.DataFrame) -> pd.DataFrame:
+    """Uma linha por especificação temporal, inclusive as não estimáveis."""
+    from legis.especificacoes import especificacoes_temporais
+
     saida = []
-    for origem, destino, desfecho in ESTUDOS:
-        for eixo in EIXOS:
-            for lag in LAGS:
-                for modelo in MODELOS:
-                    row = {
-                        "origem": origem, "destino": destino,
-                        "desfecho": desfecho, "eixo": eixo,
-                        "defasagem_meses": lag, "modelo": modelo,
-                    }
-                    row.update(estimar(serie, origem, destino, eixo, lag, modelo))
-                    saida.append(row)
+    for spec in especificacoes_temporais():
+        row = {"bloco": "temporal", **spec}
+        row.update(estimar(serie, spec["origem"], spec["destino"],
+                           spec["eixo"], spec["defasagem_meses"], spec["modelo"]))
+        saida.append(row)
     df = pd.DataFrame(saida)
     df["q_bh"] = np.nan
     estimados = df[df.status == "estimado"].index

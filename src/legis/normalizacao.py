@@ -83,7 +83,13 @@ def normalizar_camara(dado: dict) -> dict:
     uri_evento = dado.get("id_evento") or bruto_original.get("uriEvento")
     codigo_evento = str(uri_evento).rstrip("/").rsplit("/", 1)[-1] if uri_evento else None
     externo = dado.get("idDiscurso") or dado.get("id")
-    identificadores = [externo, dado.get("id_parlamentar"), codigo_evento, dado.get("data_hora"), resumo]
+    if externo not in (None, ""):
+        # O identificador oficial basta. Sumário e horário são mutáveis na API
+        # e não devem forçar um novo ID para a mesma fala.
+        identificadores = [externo]
+    else:
+        identificadores = [dado.get("id_parlamentar"), codigo_evento,
+                           dado.get("data_hora"), resumo]
     return {
         "id_registro": identificador("camara_deputados", identificadores),
         "fonte": "camara_deputados",

@@ -1,18 +1,26 @@
-"""Coletor piloto dos metadados de discursos na API v2 da Câmara.
+"""Coletor dos discursos da Câmara na API v2, com auditoria por deputado.
 
-Não interpreta transcrições em Base64/RTF como texto puro.
+A transcrição RTF/Base64 é normalizada pelo módulo de normalização antes de
+entrar no corpus. Cada deputado tem um registro de auditoria próprio.
 """
 from __future__ import annotations
 
 import json
 import time
+from datetime import date
 from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from legis.normalizacao import normalizar_camara
+
 BASE = "https://dadosabertos.camara.leg.br/api/v2"
 ITENS = 100
+
+STATUS_COM_DISCURSOS = "ok_com_discursos"
+STATUS_SEM_DISCURSOS = "ok_sem_discursos"
+STATUS_ERRO = "erro"
 
 
 def obter_json(caminho: str, parametros: dict[str, object], tentativas: int = 3) -> dict:
@@ -50,29 +58,112 @@ def normalizar(registro: dict, deputado_id: int) -> dict:
     }
 
 
-def coletar_discursos(
-    deputado_id: int,
-    data_inicio: str | None = None,
-    data_fim: str | None = None,
-    max_paginas: int = 1,
+def _ordenar(registros: list[dict]) -> list[dict]:
+    return sorted(registros, key=lambda r: (r.get("data_hora") or "", r.get("id_registro") or ""))
+
+
+def auditar_deputado(
+    deputado: dict,
+    inicio: date,
+    fim: date,
     requisitar: Callable[[str, dict[str, object]], dict] = obter_json,
-) -> list[dict]:
-    """Coleta um número explicitamente limitado de páginas (máximo 100 itens cada)."""
+    max_paginas: int = 25,
+) -> tuple[list[dict], dict]:
+    """Coleta os discursos de um deputado e devolve o registro de auditoria."""
+    deputado_id = int(deputado["id"])
     if deputado_id <= 0 or max_paginas < 1:
         raise ValueError("deputado_id deve ser positivo e max_paginas >= 1")
+    auditoria = {
+        "id_parlamentar": deputado_id,
+        "nome": deputado.get("nome"),
+        "uf": deputado.get("siglaUf"),
+        "partido": deputado.get("siglaPartido"),
+        "status": STATUS_SEM_DISCURSOS,
+        "paginas_lidas": 0,
+        "discursos": 0,
+        "textos_integrais": 0,
+        "erro": None,
+    }
     caminho = "/deputados/" + str(deputado_id) + "/discursos"
-    saida: list[dict] = []
-    for pagina in range(1, max_paginas + 1):
-        parametros: dict[str, object] = {"pagina": pagina, "itens": ITENS, "ordem": "ASC"}
-        if data_inicio:
-            parametros["dataInicio"] = data_inicio
-        if data_fim:
-            parametros["dataFim"] = data_fim
-        resposta = requisitar(caminho, parametros)
-        itens = resposta.get("dados")
-        if not isinstance(itens, list):
-            raise ValueError("Resposta sem lista 'dados'")
-        saida.extend(normalizar(item, deputado_id) for item in itens)
-        if len(itens) < ITENS:
-            break
-    return saida
+    por_id: dict[str, dict] = {}
+    truncado = False
+    try:
+        for pagina in range(1, max_paginas + 1):
+            parametros: dict[str, object] = {
+                "dataInicio": inicio.isoformat(),
+                "dataFim": fim.isoformat(),
+                "itens": ITENS,
+                "pagina": pagina,
+                "ordem": "ASC",
+            }
+            resposta = requisitar(caminho, parametros)
+            itens = resposta.get("dados")
+            if not isinstance(itens, list):
+                raise ValueError("Resposta sem lista 'dados'")
+            auditoria["paginas_lidas"] += 1
+            for item in itens:
+                registro = normalizar_camara({
+                    "id_parlamentar": deputado_id,
+                    "idDiscurso": item.get("idDiscurso") or item.get("id"),
+                    "data_hora": item.get("dataHoraInicio"),
+                    "tipo_discurso": item.get("tipoDiscurso"),
+                    "sumario": item.get("sumario"),
+                    "transcricao_bruta": item.get("transcricao"),
+                    "url_original": item.get("urlTexto") or item.get("uriEvento"),
+                    "registro_original": item,
+                })
+                registro["uf"] = deputado.get("siglaUf")
+                registro["nome_orador"] = deputado.get("nome")
+                registro["partido"] = deputado.get("siglaPartido")
+                por_id.setdefault(registro["id_registro"], registro)
+            if len(itens) < ITENS:
+                break
+        else:
+            truncado = True
+    except Exception as exc:
+        auditoria["erro"] = {"tipo": type(exc).__name__, "mensagem": str(exc)}
+    registros = _ordenar(list(por_id.values()))
+    auditoria["discursos"] = len(registros)
+    auditoria["textos_integrais"] = sum(r.get("texto") is not None for r in registros)
+    if truncado:
+        auditoria["erro"] = {
+            "tipo": "Truncamento",
+            "mensagem": f"Paginação interrompida em {max_paginas} páginas",
+        }
+    if auditoria["erro"] is not None:
+        auditoria["status"] = STATUS_ERRO
+    elif registros:
+        auditoria["status"] = STATUS_COM_DISCURSOS
+    else:
+        auditoria["status"] = STATUS_SEM_DISCURSOS
+    return registros, auditoria
+
+
+def coletar_deputados(
+    deputados: list[dict],
+    inicio: date,
+    fim: date,
+    requisitar: Callable[[str, dict[str, object]], dict] = obter_json,
+    max_paginas: int = 25,
+    limite_deputados: int = 0,
+) -> tuple[list[dict], list[dict]]:
+    """Coleta todos os deputados da lista, isolando falhas por deputado.
+
+    Devolve (registros, auditoria) com registros deduplicados por id_registro.
+    """
+    if limite_deputados < 0:
+        raise ValueError("limite_deputados não pode ser negativo")
+    if limite_deputados:
+        deputados = deputados[:limite_deputados]
+    registros: list[dict] = []
+    auditoria: list[dict] = []
+    for deputado in deputados:
+        lidos, registro = auditar_deputado(
+            deputado, inicio, fim, requisitar=requisitar, max_paginas=max_paginas,
+        )
+        registros.extend(lidos)
+        auditoria.append(registro)
+    unicos: dict[str, dict] = {}
+    for registro in registros:
+        unicos.setdefault(registro["id_registro"], registro)
+    return _ordenar(list(unicos.values())), auditoria
