@@ -1,0 +1,120 @@
+name: PR11 — Registros escritos oficiais
+
+on:
+  pull_request:
+    paths:
+      - 'src/legis/registros_escritos.py'
+      - 'src/legis/indices_escritos.py'
+      - 'src/legis/coleta/rede.py'
+      - 'scripts/coletar_registros_escritos.py'
+      - 'scripts/descobrir_pronunciamentos_almg.py'
+      - 'config/fontes_escritas_nacionais.json'
+      - 'config/amostra_documentos_escritos.jsonl'
+      - 'tests/test_registros_escritos.py'
+      - 'tests/test_indices_escritos.py'
+      - '.github/workflows/registros-escritos.yml'
+      - 'pyproject.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validar-parsers-e-cobertura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Instalar bibliotecas de extração
+        run: python -m pip install -e .
+      - name: Testar parsers, URLs, rede simulada, paginação e deduplicação
+        run: |
+          python -m unittest discover -s tests -p 'test_registros_escritos.py' -v
+          python -m unittest discover -s tests -p 'test_indices_escritos.py' -v
+      - name: Auditar matriz nacional sem rede e sem falsas coletas
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          from pathlib import Path
+          from scripts.coletar_registros_escritos import executar
+          p = Path('data/auditoria_escritos_sem_rede')
+          class ClienteSemRede:
+              def obter(self, *args, **kwargs):
+                  raise AssertionError('Nenhuma chamada real permitida no teste offline')
+          resumo = executar([], p, ClienteSemRede())
+          assert resumo['universo_institucional'] == 53
+          assert resumo['documentos_extraidos'] == 0
+          assert resumo['intervencoes_individualizadas'] == 0
+          with (p/'cobertura_53_casas_2019_2025.csv').open(encoding='utf-8-sig') as fp:
+              linhas = list(csv.DictReader(fp))
+          assert len(linhas) == 371
+          assert all(x['status'] == 'nao_coletado' for x in linhas)
+          print('PR11_CODIGO_APROVADO_SEM_REDE', resumo)
+          PY
+
+  sondagem-externa-almg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -e .
+      - name: Tentar obter página real ALMG (não bloqueia validação do código)
+        id: consulta
+        continue-on-error: true
+        run: |
+          python scripts/coletar_registros_escritos.py \
+            --entrada config/amostra_documentos_escritos.jsonl \
+            --limite 1 --tentativas 1 --timeout 15 \
+            --saida data/registros_escritos_piloto
+      - name: Classificar falha externa sem declarar coleta concluída
+        if: always()
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          import sys
+          from pathlib import Path
+          pasta = Path('data/registros_escritos_piloto')
+          caminho = pasta/'resumo.json'
+          if not caminho.exists():
+              print('::error::Sondagem não criou manifesto de auditoria.')
+              sys.exit(1)
+          resumo = json.loads(caminho.read_text(encoding='utf-8'))
+          eventos = [json.loads(x) for x in
+                     (pasta/'auditoria_documentos.jsonl').read_text(encoding='utf-8').splitlines()]
+          assert len(eventos) == 1, eventos
+          assert resumo['universo_institucional'] == 53, resumo
+          assert resumo['intervencoes_individualizadas'] == 0, resumo
+          with (pasta/'cobertura_53_casas_2019_2025.csv').open(encoding='utf-8-sig') as fp:
+              linhas = list(csv.DictReader(fp))
+          assert len(linhas) == 371
+          e = eventos[0]
+          if e['status'] == 'ok':
+              texto = [json.loads(x) for x in
+                       (pasta/'documentos_escritos.jsonl').read_text(encoding='utf-8').splitlines()]
+              assert len(texto) == 1, texto
+              assert texto[0]['tipo_documento'] == 'pronunciamento_individual_pagina'
+              assert (pasta/texto[0]['arquivo_original']).exists()
+              print('SONDAGEM_ALMG_COLETA_VALIDADA', resumo)
+          elif e.get('categoria_erro') == 'rede_indisponivel':
+              print('::warning::ALMG não acessível pelo runner GitHub Actions; 0 documentos coletados, cobertura NÃO validada. '
+                    + str(e.get('motivo', '')))
+              print('SONDAGEM_ALMG_NAO_EXECUTADA_POR_REDE', resumo)
+          else:
+              print('::error::Falha de extração não atribuível à rede: ' + str(e))
+              sys.exit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: auditoria-sondagem-externa-almg
+          path: data/registros_escritos_piloto
+          retention-days: 14
+          if-no-files-found: warn

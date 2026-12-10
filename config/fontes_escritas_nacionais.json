@@ -1,0 +1,230 @@
+{
+  "versao": 1,
+  "nota": "Somente domínios identificados foram habilitados. Não confundir presença de site com cobertura documental. Domínios vazios são pendentes e bloqueiam coleta.",
+  "fontes": {
+    "al_ac": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_ac": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_al": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_al": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_am": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_am": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_ap": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_ap": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_ba": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_ba": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_ce": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_ce": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cldf": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_es": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_es": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_go": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_go": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_ma": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_ma": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "almg": {
+      "dominios_permitidos": [
+        "www.almg.gov.br",
+        "diariolegislativo.almg.gov.br"
+      ],
+      "status": "sites_identificados_extracao_piloto_pendente",
+      "observacao": "Pronunciamentos individuais em HTML e Diário do Legislativo PDF; separar fala de edição integral"
+    },
+    "cm_mg": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_ms": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_ms": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_mt": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_mt": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_pa": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_pa": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_pb": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_pb": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_pe": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_pe": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_pi": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_pi": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_pr": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_pr": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_rj": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_rj": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_rn": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_rn": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_ro": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_ro": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_rr": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_rr": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_rs": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_rs": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_sc": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_sc": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "al_se": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_se": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "alesp": {
+      "dominios_permitidos": [
+        "www.al.sp.gov.br"
+      ],
+      "status": "site_sessoes_identificado_extrator_de_detalhe_pendente",
+      "observacao": "Íntegra de sessões por ano; conferir estrutura individual antes da importação"
+    },
+    "cmsp": {
+      "dominios_permitidos": [
+        "www.camara.sp.gov.br",
+        "www5.camara.sp.gov.br",
+        "www2.camara.sp.gov.br"
+      ],
+      "status": "registro_parlamentar_identificado_extrator_de_detalhe_pendente",
+      "observacao": "Notas taquigráficas; consulta por sessão e segmentação pendentes"
+    },
+    "al_to": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    },
+    "cm_to": {
+      "dominios_permitidos": [],
+      "status": "portal_escrito_nao_auditado"
+    }
+  }
+}
